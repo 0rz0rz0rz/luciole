@@ -85,6 +85,7 @@ namespace {
     std::optional<double> duration;
     std::optional<int> cover; // stream index of the best embedded cover
     int coverPacket = 0;      // 1-based position of that cover among the attached pictures, in stream order
+    bool av1 = false;         // the first non-cover video stream, the one frame sampling maps
   };
   template <typename T> std::optional<T> parseNumber(std::string_view text) {
     T value{};
@@ -98,8 +99,9 @@ namespace {
     if (!output.valid()
         || !luciole::runProviderProcess(
             {"ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-select_streams", "v", "-show_entries",
-             "format=duration:stream=index,width,height:stream_disposition=attached_pic:stream_tags=filename", "-of",
-             "compact=p=0", "/proc/self/fd/3"},
+             "format=duration:stream=index,codec_name,width,height:stream_disposition=attached_pic:stream_tags="
+             "filename",
+             "-of", "compact=p=0", "/proc/self/fd/3"},
             source, cancel, kLimit, 1, output.get(), std::chrono::seconds(2)
         )) {
       return {};
@@ -113,6 +115,7 @@ namespace {
     VideoProbe probe;
     std::pair<std::size_t, std::int64_t> best{0, -1};
     int attachedCount = 0;
+    bool sawFrameStream = false;
     const std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
     for (const auto lineRange : std::views::split(text, '\n')) {
       const std::string_view line(lineRange.begin(), lineRange.end());
@@ -128,6 +131,7 @@ namespace {
       std::int64_t height = 0;
       bool attached = false;
       std::size_t nameRank = 0;
+      std::string_view codec;
       for (const auto fieldRange : std::views::split(line, '|')) {
         const std::string_view field(fieldRange.begin(), fieldRange.end());
         const auto equals = field.find('=');
@@ -135,6 +139,8 @@ namespace {
         const auto value = equals == std::string_view::npos ? std::string_view{} : field.substr(equals + 1);
         if (key == "index") {
           index = parseNumber<int>(value);
+        } else if (key == "codec_name") {
+          codec = value;
         } else if (key == "width") {
           width = parseNumber<std::int64_t>(value).value_or(0);
         } else if (key == "height") {
@@ -147,6 +153,10 @@ namespace {
         }
       }
       attachedCount += attached ? 1 : 0;
+      if (index && !attached && !sawFrameStream) {
+        sawFrameStream = true;
+        probe.av1 = codec == "av1";
+      }
       const std::pair rank{nameRank, width * height};
       if (attached && index && rank > best) {
         best = rank;
@@ -303,8 +313,11 @@ namespace {
                                          "1",        "-protocol_whitelist",
                                          "file,pipe"};
       // Decode only keyframes: an accurate seek decodes every frame since the previous keyframe, which dominates
-      // generation time for long GOPs.
-      arguments.insert(arguments.end(), {"-skip_frame:v", "nokey"});
+      // generation time for long GOPs. Not for AV1: dav1d drops every frame of open-GOP encodes (forward keyframes,
+      // common in SVT-AV1 releases), so the attempt reads the whole file and yields nothing.
+      if (!probe.av1) {
+        arguments.insert(arguments.end(), {"-skip_frame:v", "nokey"});
+      }
       if (position > 0) {
         arguments.insert(arguments.end(), {"-noaccurate_seek", "-ss", std::to_string(position)});
       }
