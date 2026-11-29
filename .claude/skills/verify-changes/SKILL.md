@@ -1,0 +1,30 @@
+---
+name: verify-changes
+description: "Use after editing C++, Meson, tests, docs or scripts in this Luciole fork to cheaply confirm nothing broke: build, the affected meson tests, clang-tidy on touched files, format and prose checks, and an optional sandboxed run, without touching the user's running Luciole, config or files."
+---
+
+# Verify changes cheaply
+
+1. See what changed: `git status --short`, `git diff --stat`.
+2. Pick the smallest set:
+
+| Changed | Run |
+| --- | --- |
+| `src/**/*.cpp`/`.h` | `just build`; `clang-tidy -p build-debug --warnings-as-errors='*' <touched .cpp>` (headers via a `.cpp` that includes them) |
+| a module with tests | `just test debug <test names from tests/meson.build>` |
+| UI colors | `just role-alpha-check` |
+| any C++ | `just format-check` (or `just format-code` to fix; clang-format >= 23, never `lib/`) |
+| Markdown, `.claude/**`, text | `just lint-prose` only |
+| `meson.build`, new files/tests | full `just build` + `just test` |
+| Python tools / workflow scripts | `just lint-python`; `just test-workflows` |
+
+3. Rerun only what fails. Full `just lint` (all of `src/`, slow) only when asked or before an upstream PR.
+4. Visual change: run a sandboxed build (below) and take a screenshot only of that window, or use `tools/screenshots.sh` (nested compositor) when its tools exist.
+5. Sandboxed run: the user's installed `luciole` is running (their daily file manager and file picker). The app is single-instance over the session bus (`src/app/instance_service.cpp`: `dev.noctalia.luciole`; also `org.freedesktop.FileManager1` and the portal name), so on the user's bus a build would hand its window to their instance or take over their names. Always use a private bus (as `tools/screenshots.sh` does), keeping `WAYLAND_DISPLAY`/`XDG_RUNTIME_DIR` so the window appears:
+   ```sh
+   T=$(mktemp -d -p <scratchpad>); mkdir -p "$T"/{home,config,data,cache,files}
+   dbus-run-session -- env HOME="$T/home" XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" \
+     XDG_CACHE_HOME="$T/cache" LUCIOLE_ASSETS_DIR="$PWD/lib/assets" ./build-debug/luciole "$T/files"
+   ```
+   Run it in the background and stop it by its own PID afterwards. Never touch real files or `~/.config/luciole/`, never kill the user's instance, close what you started.
+6. Report skipped checks (missing `just`/`meson`: say so, don't install unasked) and what was not tried live.

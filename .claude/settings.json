@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git branch:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git remote -v)",
+      "Bash(git fetch upstream:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run watch:*)",
+      "Bash(rg:*)",
+      "Bash(wc:*)",
+      "Bash(just build:*)",
+      "Bash(just test:*)",
+      "Bash(just format-check)",
+      "Bash(just format-code)",
+      "Bash(just lint-prose)",
+      "Bash(just role-alpha-check)",
+      "Bash(clang-tidy -p build-debug:*)",
+      "Bash(clang-format --dry-run:*)",
+      "Bash(meson test:*)",
+      "Bash(meson compile:*)"
+    ]
+  }
+}
