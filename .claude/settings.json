@@ -24,7 +24,14 @@
       "Bash(clang-tidy -p build-debug:*)",
       "Bash(clang-format --dry-run:*)",
       "Bash(meson test:*)",
-      "Bash(meson compile:*)"
+      "Bash(meson compile:*)",
+      "Bash(git fetch:*)",
+      "Bash(gh run rerun:*)",
+      "Bash(just lint-python)",
+      "Bash(just test-workflows)",
+      "Bash(meson introspect:*)",
+      "Bash(run-clang-tidy:*)",
+      "Bash(pgrep -af luciole)"
     ]
   }
 }

@@ -38,4 +38,4 @@ Writing a test: skill `add-test`. Running: `just test debug <name>` (several nam
 
 ## Local baseline
 
-Not recorded yet (needs `just`, `meson`, `stb`). After the first full `just test debug`, note here: duration, and any test that fails only on this machine and why.
+2026-11-29 at 6c7cd32: `just build` 1m05s from scratch; `just test debug` 75/75 ok in 40 s including building the tests (70 table rows, 8 `-without-rename-flags` twins, `headless-cli`) with no desktop session needed. Slowest: `thumbnail` 14 s, `archive-service` 12 s, `ws-discovery` 9 s, `transfer-service` 6 s. `clang-tidy` on one `.cpp` about 7 s. A failure here is a regression, not the environment.

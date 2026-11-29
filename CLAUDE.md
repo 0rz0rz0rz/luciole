@@ -30,7 +30,7 @@ just role-alpha-check               # no palette role + literal alpha in src/
 just lint [m]                       # full clang-tidy + python + prose (slow)
 ```
 
-Local tools: clang-format 23.1.5, clang-tidy, run-clang-tidy, ninja, gh, all other build deps. Missing until the user installs them (`sudo pacman -S --needed just meson stb lefthook`): `just`, `meson`, `stb` headers, `lefthook`; also `nixfmt`. Without them nothing builds: say so, never install unasked.
+Local tools: all build deps, `just`, `meson`, clang-format 23.1.5, clang-tidy, run-clang-tidy, ninja, gh. Not installed: `lefthook` (AUR only; the user avoids the AUR, so run `just format-check` before commits), `nixfmt`.
 
 ## Verify (smallest set)
 
