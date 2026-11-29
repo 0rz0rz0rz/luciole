@@ -419,6 +419,7 @@ void LocationBarController::prepareLayout() {
 void LocationBarController::clearCompletions() {
   m_pathCompletion.cancel();
   m_completionText.clear();
+  m_inlineText.clear();
   m_completionItems = {};
   m_completionIndex.reset();
   m_completionDirty = true;
@@ -426,26 +427,38 @@ void LocationBarController::clearCompletions() {
 }
 
 void LocationBarController::requestCompletions(const std::string& text) {
-  clearCompletions();
-  if (!m_editingLocation || !m_page.browser().model().snapshot().location || m_location->composing()) {
-    return;
-  }
+  const bool grew = text.size() > m_typedText.size() && text.starts_with(m_typedText);
+  m_typedText = text;
   const auto edit = m_location->textInputState();
-  if (edit.cursor != static_cast<std::int32_t>(text.size()) || edit.anchor != edit.cursor) {
+  if (!m_editingLocation
+      || !m_page.browser().model().snapshot().location
+      || m_location->composing()
+      || edit.cursor != static_cast<std::int32_t>(text.size())
+      || edit.anchor != edit.cursor) {
+    clearCompletions();
     return;
   }
+  // Keep the shown list until the new results replace it, so the dropdown does not blink on every keystroke.
+  m_completionText.clear();
+  m_inlineText.clear();
+  m_completionIndex.reset();
+  m_completionDirty = true;
+  m_page.surface().requestLayout();
   const auto context = m_page.browser().contextSerial();
   m_pathCompletion.complete(
       text, *m_page.browser().model().snapshot().location, m_page.browser().model().filter().showHidden,
-      [this, text, context](luciole::PathSuggestions suggestions) {
-        if (!m_editingLocation
-            || context != m_page.browser().contextSerial()
-            || m_location->value() != text
-            || m_location->composing()) {
+      [this, text, context, grew](luciole::PathSuggestions suggestions) {
+        // A newer request owns a changed value; any other mismatch drops the kept list.
+        if (m_location->value() != text) {
           return;
         }
         const auto edit = m_location->textInputState();
-        if (edit.cursor != static_cast<std::int32_t>(text.size()) || edit.anchor != edit.cursor) {
+        if (!m_editingLocation
+            || context != m_page.browser().contextSerial()
+            || m_location->composing()
+            || edit.cursor != static_cast<std::int32_t>(text.size())
+            || edit.anchor != edit.cursor) {
+          clearCompletions();
           return;
         }
         m_completionText = text;
@@ -454,6 +467,15 @@ void LocationBarController::requestCompletions(const std::string& text) {
         m_completionIndex.reset();
         m_completionDirty = true;
         m_page.surface().requestLayout();
+        // Fill in the first match after the caret, selected, while the user is typing a partial name.
+        if (grew && !text.ends_with('/') && text != "~" && !m_completionItems.items.empty()) {
+          const auto& first = m_completionItems.items.front().text;
+          if (first.size() > text.size() && first.starts_with(text)) {
+            m_inlineText = first;
+            m_location->setValue(first);
+            m_location->selectRange(text.size(), first.size());
+          }
+        }
       }
   );
 }
@@ -469,6 +491,7 @@ void LocationBarController::acceptCompletion(std::size_t index, bool navigate) {
     endLocationEdit(true);
   } else {
     m_location->setValue(suggestion.text);
+    m_typedText = suggestion.text;
     m_location->selectRange(suggestion.text.size(), suggestion.text.size());
     m_page.dispatcher().setFocus(m_location->inputArea());
   }
@@ -476,11 +499,16 @@ void LocationBarController::acceptCompletion(std::size_t index, bool navigate) {
 
 bool LocationBarController::completionKey(std::uint32_t key, std::uint32_t modifiers) {
   const auto edit = m_location->textInputState();
+  const bool inlineShown = !m_inlineText.empty()
+      && m_location->value() == m_inlineText
+      && edit.anchor == static_cast<std::int32_t>(m_completionText.size())
+      && edit.cursor == static_cast<std::int32_t>(m_inlineText.size());
   if (m_location->composing()
       || m_completionContext != m_page.browser().contextSerial()
-      || m_location->value() != m_completionText
-      || edit.cursor != static_cast<std::int32_t>(m_completionText.size())
-      || edit.anchor != edit.cursor) {
+      || (!inlineShown
+          && (m_location->value() != m_completionText
+              || edit.cursor != static_cast<std::int32_t>(m_completionText.size())
+              || edit.anchor != edit.cursor))) {
     clearCompletions();
     return false;
   }
@@ -494,6 +522,9 @@ bool LocationBarController::completionKey(std::uint32_t key, std::uint32_t modif
     return false;
   }
   if (cancel) {
+    if (inlineShown) {
+      m_location->setValue(m_completionText);
+    }
     clearCompletions();
     return true;
   }
@@ -571,11 +602,10 @@ void LocationBarController::beginLocationEdit() {
   clearCompletions();
   m_editingLocation = true;
   m_locationInvalid = false;
-  m_location->setValue(
-      m_page.browser().model().snapshot().location
-          ? luciole::locationEditText(*m_page.browser().model().snapshot().location)
-          : std::string{}
-  );
+  m_typedText = m_page.browser().model().snapshot().location
+      ? luciole::locationEditText(*m_page.browser().model().snapshot().location)
+      : std::string{};
+  m_location->setValue(m_typedText);
   m_location->setVisible(true);
   m_location->setParticipatesInLayout(true);
   m_breadcrumbScroll->setVisible(false);
