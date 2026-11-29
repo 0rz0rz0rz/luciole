@@ -28,7 +28,7 @@ Writing a test: skill `add-test`. Running: `just test debug <name>` (several nam
 
 - config: `settings`, `state-store`, `view-preference-writer`
 - fs: `admin-browse`, `ws-discovery`, `drive-unmount`, `directory-session`, `folder-totals`, `link-target`, `atomic-file`, `posix-rename`, `xdg-dirs`, `file-filter`, `folder-icon`
-- browser: `tab-workspace`, `job-routing`, `device-mount`, `trash-browse`, `places`, `directory-tree`, `directory-model`, `browser-controller`, `miller-columns`, `selection-details`, `folder-views`, `chooser-policy`, `navigation-services`
+- browser: `tab-workspace`, `job-routing`, `device-mount`, `trash-browse`, `places`, `directory-tree`, `directory-model`, `browser-controller`, `miller-columns`, `selection-details`, `entry-groups`, `grouped-layout`, `folder-views`, `chooser-policy`, `navigation-services`
 - operations: `archive-service`, `empty-trash-service`, `restore-service`, `trash-service`, `create-service`, `rename-service`, `batch-rename-service`, `permission-service`, `provider-move-history`, `provider-copy-history`, `provider-transfer`, `transfer-service`, `shared-helpers`, `admin-access`, `system-mounts`
 - app-jobs: `operation-activity`, `operation-history`, `drive-removal`
 - thumbnails, imaging, system: `thumbnail`, `preview-service`, `preview-metadata`, `icon-theme`, `file-icon`

@@ -17,8 +17,12 @@ Recipes for actions, settings, dialogs and controllers: skill `add-feature`. Con
 - `app/page/page_context.h`: the interface controllers code against (read its contract comment first). `active_popup.*`: the single popup owner (`ActivePopup::Kind`). `dialog_dropdown.*`: Select dropdowns inside dialogs.
 - Controllers (`app/page/*_controller.*`), one per feature: `menu` (all context menus) + `submenu`, `rename` (inline + place rename), `properties`, `transfer` (paste, drops, conflict dialog), `location_bar` (breadcrumbs, search), `drag_drop`, `details_header`, `sidebar` (+ `sidebar_drawer.cpp`), `file_keyboard` (list keys, typeahead), `archive`, `operations` (jobs view), `status_bar`, `create` (new file/folder/document/link), `trash`, `application_chooser` (Open With), `program` (run, scripts), `preview` (pane + quick preview), `settings`, `folder_view`, `folder_icon`, `batch_rename`, `about`, `mount`, `shortcuts` (F1). Smallest templates: `ShortcutsController` (popup), `MountController` (`onFrame`).
 - `ui/browser/`: `file_view` (grid/list/column adapter), `places_sidebar`, `sidebar_tree_view`, `file_icon`, `file_tooltip`, `file_error_text`, `drive_glyph`, `action_shortcuts` (shortcut labels/tooltips), `file_view_metrics.h`, `preview_layout.h`.
-- `ui/controls/`: `miller_view`, `archive_view`, `operations_view`, `file_preview_view`, `file_metadata_view`, `folder_totals_view`, permission editors (`permission_editor`, `acl_editor`, `bulk_acl_editor`, `recursive_permission_editor`, `permission_results_view`), `glyph_picker`, `icon_picker`, `tooltip_presenter`, `selection_contour`, `card_style.h`, `side_list_metrics.h`. May include `browser/`, never the reverse.
+- `ui/controls/`: `miller_view`, `archive_view`, `operations_view`, `file_preview_view`, `file_metadata_view`, `folder_totals_view`, permission editors (`permission_editor`, `acl_editor`, `bulk_acl_editor`, `recursive_permission_editor`, `permission_results_view`), `glyph_picker`, `icon_picker`, `tooltip_presenter`, `selection_contour`, `group_headers`, `card_style.h`, `side_list_metrics.h`. May include `browser/`, never the reverse.
 - `ui/dialogs/`: `dialog_chrome` (shared helpers), `name_dialog` (one field), `link_dialog`, `mount_dialog` (smallest), `archive_dialog`, `batch_rename_dialog`, `settings_dialog`. `ui/palette_file.*`.
+
+## File grid indices
+
+A grid cell index is not a model row (group headers take cells). Never index `model.rows()` with `itemAtScene`, `firstVisibleIndex` or an adapter callback's index, nor pass a row to `scrollToIndex`/`itemRect`: map through `PageContext::fileAdapter()` (or `MillerView::adapterOf`): `entryAt`, `entryFrom`, `indexOf`, `revealIndexOf`, `anchorIndexOf`, `layout().verticalStep`.
 
 ## Near the 250-line function limit
 
