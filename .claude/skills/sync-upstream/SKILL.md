@@ -14,9 +14,11 @@ Remotes: `origin` = the user's fork, `upstream` = `https://github.com/noctalia-d
 3. `lib/` comes from upstream unchanged.
 4. Verify (`verify-changes`, full `just build` + `just test` after a sync), update the CLAUDE.md layout/commands if upstream moved things.
 5. Check the guidance for drift: every symbol named in `.claude/rules/*.md` and `.claude/skills/add-feature/SKILL.md` must still exist (`rg -n`); fix renamed or moved ones and the near-limit list.
-6. Commit, push to `origin` (part of normal work), watch CI.
+6. Report the sync as ready; commit, push to `origin` and watch CI only when the user says so.
 
-## Offer a feature upstream (only when the user asks)
+## Offer a feature upstream (only when the user explicitly says to open that PR)
+
+No PR of any kind (upstream or in the fork) without that explicit instruction; preparing a branch is not permission to open it.
 
 1. Check `SCOPE.md`: out-of-scope features stay fork-only; large or invasive changes get agreed on Discord first (tell the user, don't post).
 2. Branch from `upstream/main`, cherry-pick only that feature's commits; no `CLAUDE.md`, `.claude/`, or other fork features. One change per PR.
