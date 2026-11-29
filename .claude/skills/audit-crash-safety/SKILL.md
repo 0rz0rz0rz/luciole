@@ -9,7 +9,7 @@ Reading each path and checking what each step does is not enough: on Umbriel Set
 
 ## 1. List the write paths and their owners
 
-Table: durable state | written by | recovered by. Luciole: `settings.toml`/`colors.toml` (live-reloaded), state files, bookmarks, thumbnail cache, Trash and its info files, undo journal, archive extraction targets, partial copies, files installed outside the tree (desktop entries, portal config). Keep the table in a `.claude/rules/` file once it exists.
+The current table (durable state | writer | mechanism | after a crash) and the external-command list are in `.claude/rules/file-jobs.md`; start from it and update it in the same change when a path is added or changes. Facts to keep in mind: config/state writes go through `updateTextFileAtomic` (lock, 0600 temp, fsync, rename); undo/redo history is in memory only (lost on exit, no journal); transfer, create, rename, exchange and history staging leave `.luciole-transfer-*`, `.luciole-create-*`, `.luciole-rename-*`, `.luciole-exchange-*`, `.luciole-history-*` residue after a crash; `colors.toml` belongs to Noctalia.
 
 ## 2. Number the steps of each path and test every gap
 
@@ -38,7 +38,7 @@ Rules:
 
 ## 3. Test each gap with the real mechanism
 
-Temp dirs only. Real signal after a step (fork a child that runs the step and `raise(SIGKILL)`/`SIGTERM` at a hook), injected `ENOSPC`/`EACCES` at the write seam, a concurrent writer thread/process. Each test must fail before the fix (`add-test`).
+Temp dirs only, `gio_env`, and add the suite to `without_rename_flags` when it publishes with `renameat2` flags. Real signal after a step (fork a child that runs the step and `raise(SIGKILL)`/`SIGTERM` at a hook), injected `ENOSPC`/`EACCES` at the write seam, a concurrent writer thread/process. Each test must fail before the fix (`add-test`).
 
 ## 4. Report
 

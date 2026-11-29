@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Loaded every turn: keep it short. Module tables go in `.claude/rules/<area>.md` with `paths:` frontmatter (loaded per path); workflows in `.claude/skills/`.
+Loaded every turn: keep it short. Module maps and invariants live in `.claude/rules/<area>.md` with `paths:` frontmatter (loaded per path): `app-ui`, `browser-config`, `file-jobs` (write-path and external-command tables), `platform`, `tests`. Workflows in `.claude/skills/`.
 
 ## Project
 
@@ -9,13 +9,13 @@ The user's fork of [noctalia-dev/luciole](https://github.com/noctalia-dev/luciol
 Read first, not duplicated here: `CONTRIBUTING.md` (style, naming, module layering, palette roles, tests, commits), `SCOPE.md` (what upstream accepts), `docs/design/` (subsystem contracts), `PACKAGING.md`.
 
 ```
-src/<module>/   one static lib per dir; layering in CONTRIBUTING.md "Module layering"
+src/<module>/   one static lib per dir, all declared in the root meson.build; layering in CONTRIBUTING.md "Module layering"
 lib/            copy of noctalia-shell: never edit here (fixes go upstream to noctalia-shell)
 tests/          TEST_CHECK/TEST_NEAR (tests/test_check.h); table in tests/meson.build
 docs/user/ docs/design/   update with behavior/config/shortcut or contract changes
 ```
 
-Skills: `verify-changes`, `add-test`, `split-module`, `audit-crash-safety` (writes, recovery state, locks), `sync-upstream` (fork upkeep, upstream PRs), `release`. Use the matching skill first.
+Skills: `add-feature` (action, keybind, setting, dialog, controller, file operation recipes), `verify-changes`, `add-test`, `split-module`, `audit-crash-safety` (writes, recovery state, locks), `sync-upstream` (fork upkeep, upstream PRs), `release`. Use the matching skill first.
 
 ## Commands
 
@@ -30,11 +30,11 @@ just role-alpha-check               # no palette role + literal alpha in src/
 just lint [m]                       # full clang-tidy + python + prose (slow)
 ```
 
-Local tools: clang-format 23.1.5, clang-tidy, run-clang-tidy, ninja, gh. Missing (ask before installing): `just`, `meson`, `lefthook`, `nixfmt`.
+Local tools: clang-format 23.1.5, clang-tidy, run-clang-tidy, ninja, gh, all other build deps. Missing until the user installs them (`sudo pacman -S --needed just meson stb lefthook`): `just`, `meson`, `stb` headers, `lefthook`; also `nixfmt`. Without them nothing builds: say so, never install unasked.
 
 ## Verify (smallest set)
 
-Only after code edits, only for what changed: build, the affected tests, clang-tidy on touched `.cpp`, `just format-check`, `role-alpha-check` for UI colors. Never the full `just lint` unasked; docs, rules and skills need only `lint-prose`. The user runs an installed `luciole` daily (also as their file picker): to try a build, wrap it in `dbus-run-session` (it owns `dev.noctalia.luciole`, `org.freedesktop.FileManager1` and the portal name on the session bus; on the user's bus it would hand over to their instance) with temp `HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME` and a temp folder of test files (recipe: `verify-changes`). Never run file operations (delete, move, trash, rename) on real user files, never touch `~/.config/luciole/`, never kill the user's instance; close what you started. Report skipped checks and untested-live parts plainly.
+Only after code edits, only for what changed: build, the affected tests, clang-tidy on touched `.cpp`, `just format-check`, `role-alpha-check` for UI colors. Never the full `just lint` unasked; docs, rules and skills need only `lint-prose`. The user runs an installed `luciole` daily (also as their file picker): to try a build, wrap it in `dbus-run-session` (it owns `dev.noctalia.luciole`, `org.freedesktop.FileManager1` and the portal name on the session bus; on the user's bus it would hand over to their instance) with temp `HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_STATE_HOME`/`XDG_CACHE_HOME` and a temp folder of test files (recipe: `verify-changes`). Never run file operations (delete, move, trash, rename) on real user files, never touch `~/.config/luciole/`, never kill the user's instance; close what you started. Report skipped checks and untested-live parts plainly.
 
 ## Tokens
 
@@ -48,6 +48,6 @@ Grep for symbols and read ranges, not whole files. Skip `lib/` unless the task i
 - Owned text files (including CLAUDE.md and `.claude/**`): no em dashes, no trailing whitespace, final newline.
 - After every code change, update whatever it made stale in `docs/user/`, `docs/design/`, READMEs, skills, rules and this file before reporting done.
 - Commits: Conventional Commits (`feat(scope): summary`), summary line only unless the body adds a root cause, constraint or `Fixes #N`. One change per commit/PR. Never force-push.
-- Git: after verified work, commit and push to the user's fork (`origin`; check `git remote -v`), then watch CI until green. Never push to `upstream` (noctalia-dev). Creating the GitHub fork, PRs to upstream, builds, version bumps, tags and releases: only on explicit request for that action. Upstream PR branches start from `upstream/main` and never contain `CLAUDE.md` or `.claude/`.
+- Git: after verified work, commit and push to the user's fork (`origin`; check `git remote -v`), then watch CI until green (pushes touching only `**.md`/`docs/**` start no run). `upstream`'s push URL is set to `DISABLED`. Never push to `upstream` (noctalia-dev). Creating the GitHub fork, PRs to upstream, builds, version bumps, tags and releases: only on explicit request for that action. Upstream PR branches start from `upstream/main` and never contain `CLAUDE.md` or `.claude/`.
 - Ask one concise question only when a choice changes behavior; otherwise decide and state the assumption. Apply `audit-crash-safety`'s rules already when designing anything that writes files or keeps recovery state.
 - Related project: Umbriel Settings at `/home/orzorzorz/Applications/Umbriel-Settings` (its `CLAUDE.md`, `.claude/rules`, `.claude/skills` and history). Read it only when the topic matches (Noctalia plugin API, Umbriel config, team review standards); its paths and commands don't apply here.
