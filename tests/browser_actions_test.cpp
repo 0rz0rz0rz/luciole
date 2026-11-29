@@ -1338,6 +1338,11 @@ namespace {
     TEST_CHECK(adapter.onAreaSelection({0, 1}));
     TEST_CHECK(browser.model().selectedIds() == std::vector<luciole::EntryId>{visible.front()});
     adapter.onPointerCancel();
+
+    // With columns, the header takes a whole line.
+    adapter.setColumns(3);
+    TEST_CHECK(!adapter.entryAt(1) && !adapter.entryAt(2) && adapter.entryAt(3) == visible.front());
+    TEST_CHECK(adapter.indexOf(visible.front()) == 3 && adapter.itemCount() % 3 == 0);
   }
 
 } // namespace

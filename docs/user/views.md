@@ -40,7 +40,7 @@ Shown hidden items sort among visible ones by default. **Hidden Last**, in the *
 
 **Group By**, in the **Sort** menu or **Settings → Views**, keeps items of one kind together. The sort order still applies inside each group. **None**, the default, turns grouping off.
 
-In List and Columns view, each group starts with a header showing its name and item count. Headers cannot be selected; clicking one is like clicking empty space, so a drag selection can start there.
+Each group starts with a header showing its name and item count. In Grid view every group begins on a new row, and the header takes the height of one row of tiles. Headers cannot be selected; clicking one is like clicking empty space, so a drag selection can start there.
 
 | Group By | Groups |
 | --- | --- |

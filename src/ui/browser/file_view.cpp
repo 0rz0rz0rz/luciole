@@ -409,11 +409,16 @@ const luciole::GroupedLayout& luciole::FileViewAdapter::layout() const {
   const auto& model = m_browser.model();
   if (m_layoutSerial != model.projectionSerial()) {
     m_layoutSerial = model.projectionSerial();
-    // Grid tiles show no group headers.
-    const auto groups = m_mode == ViewMode::Grid ? std::span<const RowGroup>{} : std::span(model.groups());
-    m_layout.rebuild(groups, model.rows().size(), 1);
+    m_layout.rebuild(model.groups(), model.rows().size(), m_layoutColumns);
   }
   return m_layout;
+}
+
+void luciole::FileViewAdapter::setColumns(std::size_t columns) {
+  if (m_layoutColumns != columns) {
+    m_layoutColumns = columns;
+    m_layoutSerial.reset();
+  }
 }
 
 std::optional<luciole::EntryId> luciole::FileViewAdapter::entryAt(std::size_t index) const {

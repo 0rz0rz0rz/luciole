@@ -18,6 +18,8 @@ namespace luciole {
     );
     // The view's cells over the model rows. Every cell index below and from the grid goes through it.
     const GroupedLayout& layout() const;
+    // The grid's column count, which the headers and padding of a grouped Grid view depend on.
+    void setColumns(std::size_t columns);
     std::optional<EntryId> entryAt(std::size_t index) const;
     // The entry at the cell, or the next one when the cell is a header or padding.
     std::optional<EntryId> entryFrom(std::optional<std::size_t> index) const;
@@ -115,6 +117,7 @@ namespace luciole {
     std::unordered_map<const Node*, TileState> m_tiles;
     mutable GroupedLayout m_layout;
     mutable std::optional<std::uint64_t> m_layoutSerial;
+    std::size_t m_layoutColumns = 1;
     std::unordered_set<EntryId> m_revealed; // Entries that already faded in during this visit.
     std::uint64_t m_revealVisit = 0;
   };

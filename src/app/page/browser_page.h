@@ -351,6 +351,11 @@ private:
   void revealPendingTargets();
   void prepareFrame(bool, bool layout);
   void layoutFrame(Renderer& renderer);
+  // Gives the grid adapter the laid out column count; true when a grouped grid's cells moved.
+  bool syncGridColumns();
+  // Scrolls the file list to a captured first entry, or to a history viewport.
+  void
+  restoreScroll(const std::optional<luciole::EntryId>& anchor, const std::optional<luciole::BrowseViewport>& history);
 
   // Scene.
   void buildScene();

@@ -2810,6 +2810,40 @@ void BrowserPage::prepareFrame(bool, bool layout) {
   }
 }
 
+void BrowserPage::restoreScroll(
+    const std::optional<luciole::EntryId>& anchor, const std::optional<luciole::BrowseViewport>& history
+) {
+  if (anchor) {
+    if (const auto index = fileAdapter().anchorIndexOf(*anchor)) {
+      m_list->scrollToIndex(*index, true);
+    }
+  }
+  if (history) {
+    m_detailsHeader.setOffset(history->horizontal);
+    if (const auto index = history->first ? fileAdapter().anchorIndexOf(*history->first) : std::nullopt) {
+      m_list->scrollToIndex(*index, true, history->withinRow);
+    } else {
+      m_list->scrollView().requestScrollToOffset(history->vertical);
+    }
+  }
+}
+
+bool BrowserPage::syncGridColumns() {
+  if (m_miller.enabled() || m_appliedViewMode != luciole::ViewMode::Grid) {
+    return false;
+  }
+  const auto columns = m_list->layoutColumnCount();
+  if (m_gridAdapter.layout().columns() == columns) {
+    return false;
+  }
+  m_gridAdapter.setColumns(columns);
+  if (!m_gridAdapter.layout().grouped()) {
+    return false;
+  }
+  m_list->notifyDataChanged();
+  return true;
+}
+
 void BrowserPage::layoutFrame(Renderer& renderer) {
   UiPhaseScope phase(UiPhase::Layout);
   m_statusBar.layout(m_pageBounds.width);
@@ -2828,22 +2862,9 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
     m_list->setSelectedIndex(m_list->selectedIndex(), false);
     m_list->scrollView().requestScrollToOffset(0);
   }
-  if (m_viewAnchor) {
-    if (const auto index = fileAdapter().anchorIndexOf(*m_viewAnchor)) {
-      m_list->scrollToIndex(*index, true);
-    }
-    m_viewAnchor.reset();
-  }
-  if (m_pendingHistoryViewport) {
-    const auto viewport = *m_pendingHistoryViewport;
-    m_pendingHistoryViewport.reset();
-    m_detailsHeader.setOffset(viewport.horizontal);
-    if (const auto index = viewport.first ? fileAdapter().anchorIndexOf(*viewport.first) : std::nullopt) {
-      m_list->scrollToIndex(*index, true, viewport.withinRow);
-    } else {
-      m_list->scrollView().requestScrollToOffset(viewport.vertical);
-    }
-  }
+  const auto anchor = std::exchange(m_viewAnchor, std::nullopt);
+  const auto history = std::exchange(m_pendingHistoryViewport, std::nullopt);
+  restoreScroll(anchor, history);
   const bool clientHeader = false;
   const bool columnOrderChanged = m_detailsHeader.applyOrder();
   m_titlebar->setVisible(clientHeader);
@@ -2862,6 +2883,12 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
   // A translucent overlay (background_opacity below 1) would otherwise show the panes through it.
   m_body->setVisible(!overlay());
   m_body->arrange(renderer, m_pageBounds);
+  if (syncGridColumns()) {
+    // The scroll targets above counted the previous column count's cells.
+    restoreScroll(anchor, history);
+    m_root->arrange(renderer, {0, 0, static_cast<float>(m_surface->width()), static_cast<float>(m_surface->height())});
+    m_body->arrange(renderer, m_pageBounds);
+  }
   m_archiveController.layout(renderer, m_pageBounds);
   if (m_detailsHeader.layoutColumns(m_miller.enabled())) {
     m_root->arrange(renderer, {0, 0, static_cast<float>(m_surface->width()), static_cast<float>(m_surface->height())});

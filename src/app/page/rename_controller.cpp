@@ -355,15 +355,25 @@ std::optional<luciole::EntryId> RenameController::findAdjacentTarget(
 ) const {
   const auto& model = m_page.browser().model();
   // Inspect only already-loaded facts so stepping does not trigger metadata requests across a large catalogue.
-  return luciole::adjacentRenameTarget(
-      model.rows(), rowIndex, direction, stride, [this, &model, ignoreJob](luciole::EntryId id) {
-        if (const auto* known = model.knownEntry(id); known != nullptr && !known->metadataPending) {
-          return m_page.canInlineRename(*known, ignoreJob);
-        }
-        const auto location = model.location(id);
-        return location && (location->nativePath().has_value() || location->isAdmin());
+  const auto renameable = [this, &model, ignoreJob](luciole::EntryId id) {
+    if (const auto* known = model.knownEntry(id); known != nullptr && !known->metadataPending) {
+      return m_page.canInlineRename(*known, ignoreJob);
+    }
+    const auto location = model.location(id);
+    return location && (location->nativePath().has_value() || location->isAdmin());
+  };
+  const auto& layout = m_page.fileAdapter().layout();
+  // A grouped grid's header lines break the fixed row stride.
+  if (stride > 1 && layout.grouped()) {
+    for (auto row = rowIndex, next = layout.verticalStep(row, direction); next != row;
+         row = next, next = layout.verticalStep(row, direction)) {
+      if (renameable(model.rows()[next])) {
+        return model.rows()[next];
       }
-  );
+    }
+    return std::nullopt;
+  }
+  return luciole::adjacentRenameTarget(model.rows(), rowIndex, direction, stride, renameable);
 }
 
 void RenameController::navigateInlineRename(int direction, bool byRow) {
