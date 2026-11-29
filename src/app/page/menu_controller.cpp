@@ -977,6 +977,8 @@ std::vector<ContextMenuControlEntry> MenuController::sortEntries(const luciole::
   addSeparator(entries);
   add(Action::FoldersFirst, false);
   add(Action::HiddenLast, false);
+  addSeparator(entries);
+  add(Action::GroupMenu, false);
   if (m_page.browser().folderView()) {
     addSeparator(entries);
     add(Action::ResetFolderView, false);
@@ -1012,6 +1014,16 @@ void MenuController::showActionMenu(
 void MenuController::openSortMenu(std::optional<LayoutRect> anchor) {
   const auto request = m_page.actionRequest(false);
   showActionMenu(sortEntries(request), request, !anchor.has_value(), anchor);
+}
+
+void MenuController::openGroupMenu() {
+  const auto request = m_page.actionRequest(false);
+  std::vector<ContextMenuControlEntry> entries;
+  for (auto id = std::to_underlying(Action::GroupNone); id <= std::to_underlying(Action::GroupLocation); ++id) {
+    entries.push_back(actionEntry(static_cast<Action>(id), request, true));
+  }
+  // Back reopens the main menu, which file pickers don't have.
+  showActionMenu(std::move(entries), request, !m_page.choosing());
 }
 
 void MenuController::openSelectionMenu() {

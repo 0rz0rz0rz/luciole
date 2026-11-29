@@ -353,6 +353,7 @@ namespace {
     );
   }
   bool sortField(const C& c, luciole::SortField field) { return c.model.sort().field == field; }
+  bool groupField(const C& c, luciole::GroupField field) { return c.model.sort().group == field; }
 
   constexpr auto kActions = std::to_array<luciole::ActionDefinition>({
       {.action = A::Back,
@@ -475,6 +476,51 @@ namespace {
        .label = "Hidden Last",
        .glyph = "eye-off",
        .rule = [](const C& c, const R&) { return checked(c.model.sort().hiddenLast); }},
+      {.action = A::GroupMenu, .label = "Group By…", .glyph = "stack-2"},
+      {.action = A::GroupNone,
+       .label = "None",
+       .glyph = "circle-off",
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::None)); }},
+      {.action = A::GroupExtension,
+       .label = "Extension",
+       .glyph = "file",
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Extension)); }},
+      {.action = A::GroupType,
+       .label = "Type",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Type),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Type)); }},
+      {.action = A::GroupName,
+       .label = "Name",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Name),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Name)); }},
+      {.action = A::GroupSize,
+       .label = "Size",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Size),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Size)); }},
+      {.action = A::GroupModified,
+       .label = "Modified",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Modified),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Modified)); }},
+      {.action = A::GroupAccessed,
+       .label = "Accessed",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Accessed),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Accessed)); }},
+      {.action = A::GroupCreated,
+       .label = "Created",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Created),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Created)); }},
+      {.action = A::GroupOwner,
+       .label = "Owner",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Owner),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Owner)); }},
+      {.action = A::GroupGroup,
+       .label = "Group",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Group),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Group)); }},
+      {.action = A::GroupLocation,
+       .label = "Location",
+       .glyph = luciole::sortFieldGlyph(luciole::SortField::Location),
+       .rule = [](const C& c, const R&) { return checked(groupField(c, luciole::GroupField::Location)); }},
       {.action = A::ResetFolderView,
        .label = "Use Default View for This Folder",
        .glyph = "refresh",
@@ -841,6 +887,18 @@ bool luciole::chooserAction(BrowserAction action) {
   case A::Descending:
   case A::FoldersFirst:
   case A::HiddenLast:
+  case A::GroupMenu:
+  case A::GroupNone:
+  case A::GroupExtension:
+  case A::GroupType:
+  case A::GroupName:
+  case A::GroupSize:
+  case A::GroupModified:
+  case A::GroupAccessed:
+  case A::GroupCreated:
+  case A::GroupOwner:
+  case A::GroupGroup:
+  case A::GroupLocation:
   case A::Open:
   case A::SelectAll:
   case A::InvertSelection:

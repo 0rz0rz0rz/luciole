@@ -1125,6 +1125,21 @@ namespace {
     TEST_CHECK(R::state(A::ClearSelection, context, request).enabled);
   }
 
+  void testGroupActions() {
+    luciole::DirectoryModel model;
+    model.applySnapshot(snapshot());
+    luciole::ActionContext context{.model = model, .context = 7, .query = {}, .pinned = {}, .chooser = true};
+    const auto request = R::capture(context);
+    TEST_CHECK(R::state(A::GroupNone, context, request).checked == 1);
+    TEST_CHECK(R::state(A::GroupExtension, context, request).checked == 0);
+    model.setSort({.group = luciole::GroupField::Extension});
+    TEST_CHECK(R::state(A::GroupExtension, context, request).checked == 1);
+    TEST_CHECK(R::state(A::GroupNone, context, request).checked == 0);
+    for (const auto action : {A::GroupMenu, A::GroupNone, A::GroupExtension, A::GroupLocation}) {
+      TEST_CHECK(luciole::chooserAction(action) && R::state(action, context, request).enabled);
+    }
+  }
+
   void testBulkSelection() {
     luciole::DirectoryModel model;
     model.applySnapshot(snapshot());
@@ -1337,6 +1352,7 @@ int main() {
     testRenameHistoryActions();
     testBulkSelection();
     testChooserGate();
+    testGroupActions();
     testTypeahead();
     testInlineRenameHelpers();
     std::println("browser action checks passed");

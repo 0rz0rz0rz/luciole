@@ -1,6 +1,7 @@
 #include "browser/directory_model.h"
 
 #include "browser/entry_details.h"
+#include "browser/entry_groups.h"
 #include "browser/location_presentation.h"
 #include "browser/selection_tools.h"
 #include "fs/file_visibility.h"
@@ -13,6 +14,8 @@
 #include <cstring>
 #include <gio/gio.h>
 #include <limits>
+#include <numeric>
+#include <tuple>
 #include <utility>
 
 namespace {
@@ -51,7 +54,8 @@ bool luciole::DirectoryModel::applySnapshot(
       && snapshot.entries.sameDirectoryLinks(m_snapshot.entries)
       && parents == m_treeParents
       && preserveRootOrder == m_preserveRootOrder
-      && (m_sort.field == SortField::Name || m_sort.field == SortField::Location)) {
+      && (m_sort.field == SortField::Name || m_sort.field == SortField::Location)
+      && !groupNeedsMetadata(m_sort.group)) {
     m_snapshot = std::move(snapshot);
     reconcileSelection();
     notify();
@@ -288,6 +292,13 @@ bool luciole::DirectoryModel::less(
   const auto right = rightItem.id;
   const auto& leftPresentation = *leftItem.presentation;
   const auto& rightPresentation = *rightItem.presentation;
+  if (grouped()) {
+    const auto first = m_groupBySource[leftItem.source];
+    const auto second = m_groupBySource[rightItem.source];
+    if (first != second) {
+      return first < second;
+    }
+  }
   if (m_sort.hiddenLast && leftItem.hidden != rightItem.hidden) {
     return !leftItem.hidden;
   }
@@ -380,6 +391,86 @@ void luciole::DirectoryModel::prepareSortKeys() {
   m_preparedSortField = m_sort.field;
 }
 
+void luciole::DirectoryModel::prepareGroups() {
+  m_groupLabels.clear();
+  m_groupBySource.clear();
+  if (!grouped()) {
+    return;
+  }
+  const auto field = m_sort.group;
+  const auto now = static_cast<std::int64_t>(g_get_real_time() / G_USEC_PER_SEC);
+  std::vector<EntryGroup> found;
+  // Equal labels are one group; the first entry decides its place.
+  std::unordered_map<std::string, std::uint32_t> byLabel;
+  m_groupBySource.reserve(m_snapshot.entries.size());
+  for (std::size_t source = 0; source < m_snapshot.entries.size(); ++source) {
+    const auto entry = m_snapshot.entries.brief(source);
+    const auto& presentation = m_presentations[source];
+    const auto location =
+        field == GroupField::Location ? std::optional(m_snapshot.entries.location(source)) : std::nullopt;
+    auto group = entryGroup(
+        field,
+        {.entry = entry,
+         .known = m_snapshot.entries.known(source),
+         .typeLabel = presentation.knownType ? std::string_view(*presentation.typeLabel) : std::string_view{},
+         .location = location ? &*location : nullptr,
+         .now = now}
+    );
+    // An "Unknown" account or type label must not merge with the unknown group.
+    const auto key = (group.unknown ? '?' : '=') + group.label;
+    const auto [index, inserted] = byLabel.try_emplace(key, static_cast<std::uint32_t>(found.size()));
+    if (inserted) {
+      found.push_back(std::move(group));
+    }
+    m_groupBySource.push_back(index->second);
+  }
+  // Groups of the sort field itself follow its direction. Dates group newest first, which is descending.
+  const bool dates = field == GroupField::Modified || field == GroupField::Accessed || field == GroupField::Created;
+  const bool flip = groupSortField(field) == m_sort.field && m_sort.descending != dates;
+  std::vector<std::uint32_t> order(found.size());
+  std::ranges::iota(order, 0U);
+  std::ranges::sort(order, [&](std::uint32_t left, std::uint32_t right) {
+    const auto& first = found[left];
+    const auto& second = found[right];
+    if (first.unknown != second.unknown) {
+      return second.unknown;
+    }
+    const auto a = std::tie(first.number, first.sortKey, first.label);
+    const auto b = std::tie(second.number, second.sortKey, second.label);
+    return flip ? b < a : a < b;
+  });
+  std::vector<std::uint32_t> rank(found.size());
+  m_groupLabels.reserve(found.size());
+  for (std::uint32_t position = 0; position < order.size(); ++position) {
+    rank[order[position]] = position;
+    m_groupLabels.push_back(std::move(found[order[position]].label));
+  }
+  for (auto& group : m_groupBySource) {
+    group = rank[group];
+  }
+}
+
+void luciole::DirectoryModel::rebuildGroups() {
+  m_groups.clear();
+  if (!grouped()) {
+    return;
+  }
+  std::optional<std::uint32_t> current;
+  for (std::size_t row = 0; row < m_rows.size(); ++row) {
+    // Children stay in their root's group.
+    if (!treeParent(m_rows[row])) {
+      const auto group = m_groupBySource[*sourceOf(m_rows[row])];
+      if (current != group) {
+        current = group;
+        m_groups.push_back({.firstRow = row, .rowCount = 0, .label = m_groupLabels[group]});
+      }
+    }
+    if (!m_groups.empty()) {
+      ++m_groups.back().rowCount;
+    }
+  }
+}
+
 void luciole::DirectoryModel::setEntryFilter(EntryFilter filter) {
   m_entryFilter = std::move(filter);
   rebuildProjection();
@@ -416,6 +507,7 @@ void luciole::DirectoryModel::rebuildProjection(bool resort) {
   m_rowBySource.assign(m_snapshot.entries.size(), kNoRow);
   if (resort) {
     prepareSortKeys();
+    prepareGroups();
     // Sorting reads presentation and entry through direct pointers rather than hashing IDs per comparison.
     std::vector<SortItem> items;
     items.reserve(m_snapshot.entries.size());
@@ -502,6 +594,7 @@ void luciole::DirectoryModel::rebuildProjection(bool resort) {
       m_rowBySource[*sourceOf(m_rows[row])] = static_cast<std::uint32_t>(row);
     }
   }
+  rebuildGroups();
   reconcileSelection();
 }
 

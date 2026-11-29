@@ -91,6 +91,32 @@ namespace {
     TEST_CHECK(reloaded.entries() == std::vector<FolderViewEntry>(entries.begin(), entries.begin() + 2));
   }
 
+  void testStoreKeepsGroups() {
+    Fixture fixture;
+    FolderViewStore store(fixture.state());
+    store.load();
+    const SortOptions grouped{.field = SortField::Size, .group = luciole::GroupField::Extension};
+    const std::vector<FolderViewEntry> entries{
+        {.uri = "file:///grouped", .view = {.sort = grouped, .mode = std::nullopt}},
+        {.uri = "file:///plain", .view = {.sort = SortOptions{.field = SortField::Size}, .mode = std::nullopt}},
+    };
+    TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
+    const auto text = read(fixture.state());
+    TEST_CHECK(text.contains("group_by = \"extension\""));
+    // An ungrouped folder is written without the key.
+    TEST_CHECK(text.find("group_by") == text.rfind("group_by"));
+    FolderViewStore reloaded(fixture.state());
+    reloaded.load();
+    TEST_CHECK(reloaded.issues().empty() && reloaded.entries() == entries);
+
+    std::ofstream(fixture.state(), std::ios::trunc)
+        << "schema_version = 1\n"
+           "[[folders]]\nuri = \"file:///a\"\nsort_by = \"name\"\ngroup_by = \"bogus\"\n"
+           "[[folders]]\nuri = \"file:///b\"\ngroup_by = \"type\"\n";
+    reloaded.load();
+    TEST_CHECK(reloaded.issues().size() == 2 && reloaded.entries().empty());
+  }
+
   void testStoreSkipsInvalidEntries() {
     Fixture fixture;
     fs::create_directories(fixture.state().parent_path());
@@ -202,6 +228,7 @@ namespace {
 int main() {
   try {
     testStoreRoundtrip();
+    testStoreKeepsGroups();
     testStoreSkipsInvalidEntries();
     testStoreFitsSizeLimit();
     testControllerFollowsFolderViews();

@@ -38,6 +38,15 @@ namespace {
         )
     );
   }
+  std::vector<std::pair<std::string, luciole::GroupField>> groupFields() {
+    std::vector<std::pair<std::string, luciole::GroupField>> choices;
+    choices.reserve(luciole::kGroupFieldLabels.size());
+    for (std::size_t index = 0; index < luciole::kGroupFieldLabels.size(); ++index) {
+      choices.emplace_back(luciole::kGroupFieldLabels[index], static_cast<luciole::GroupField>(index));
+    }
+    return choices;
+  }
+
   std::vector<std::pair<std::string, luciole::SortField>> sortFields() {
     return {
         {"Name", luciole::SortField::Name},
@@ -356,6 +365,7 @@ void SettingsDialog::addViewsPage() {
   addBool(P::ShowBackups, "Show Backup Files (*~)", "Files whose names end in ~");
   card("Sorting");
   addChoice(P::SortBy, "Sort By", sortFields(), "List headers also sort by their column");
+  addChoice(P::GroupBy, "Group By", groupFields(), "Sort By orders the items inside each group");
   addBool(P::SortDescending, "Reverse Order", "Descending instead of ascending");
   addBool(P::DirectoriesFirst, "Folders First", "Folders, and links to them, before files");
   addBool(P::HiddenLast, "Hidden Last", "Hidden items after visible ones");
@@ -432,6 +442,7 @@ void SettingsDialog::addFilePickerPage() {
   addBool(P::ChooserShowHidden, "Show Hidden Files", "Names starting with a dot, in file picker windows");
   card("Sorting");
   addChoice(P::ChooserSortBy, "Sort By", sortFields(), "Kept apart from the browser's sorting");
+  addChoice(P::ChooserGroupBy, "Group By", groupFields(), "Sort By orders the items inside each group");
   addBool(P::ChooserSortDescending, "Reverse Order", "Descending instead of ascending");
   addBool(P::ChooserDirectoriesFirst, "Folders First", "Folders, and links to them, before files");
   addBool(P::ChooserHiddenLast, "Hidden Last", "Hidden items after visible ones");

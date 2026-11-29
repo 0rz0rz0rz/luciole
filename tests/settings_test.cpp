@@ -1061,6 +1061,35 @@ namespace {
     }
   }
 
+  void testGroupBy() {
+    using Preference = luciole::BrowserPreference;
+    using State = luciole::AtomicWriteState;
+    using luciole::GroupField;
+    Fixture fixture;
+    luciole::ConfigService config(fixture.paths());
+    TEST_CHECK(config.reload() && config.settings().browser.sort.group == GroupField::None);
+    TEST_CHECK(config.settings().browser.chooserSort.group == GroupField::None);
+    fixture.write("config.toml", "[browser]\ngroup_by = 'type'\nchooser_group_by = 'modified'\n");
+    TEST_CHECK(config.reload() && config.settings().browser.sort.group == GroupField::Type);
+    TEST_CHECK(config.settings().browser.chooserSort.group == GroupField::Modified);
+    TEST_CHECK(
+        config.saveOverrides(std::array{luciole::OverrideEdit{Preference::GroupBy, GroupField::Extension}})
+        == State::Durable
+    );
+    const auto loaded = luciole::loadSettings(fixture.paths());
+    TEST_CHECK(loaded && loaded->browser.sort.group == GroupField::Extension);
+    TEST_CHECK(read(fixture.paths().overrides).contains("group_by = \"extension\""));
+    TEST_CHECK(
+        config.saveOverrides(std::array{luciole::OverrideEdit{Preference::GroupBy, std::nullopt}}) == State::Durable
+        && config.settings().browser.sort.group == GroupField::Type
+        && !read(fixture.paths().overrides).contains("group_by")
+    );
+    for (const auto* value : {"1", "'permissions'", "'Extension'"}) {
+      fixture.write("config.toml", std::string("[browser]\ngroup_by = ") + value + "\n");
+      TEST_CHECK(!luciole::validateConfigFile(fixture.paths().base).empty());
+    }
+  }
+
   void testAlwaysShowStatusBar() {
     using Preference = luciole::BrowserPreference;
     using State = luciole::AtomicWriteState;
@@ -1885,6 +1914,7 @@ int main() {
     testMoveToolbarItem();
     testContextMenuIcons();
     testShowFolderInTitle();
+    testGroupBy();
     testAlwaysShowStatusBar();
     testPreviewVisibility();
     testDetailsColumnVisibility();

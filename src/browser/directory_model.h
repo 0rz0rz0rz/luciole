@@ -19,6 +19,14 @@ namespace luciole {
     std::optional<EntryId> anchor;
   };
 
+  // One group's run of root rows. Tree children follow their root inside the run.
+  struct RowGroup {
+    std::size_t firstRow = 0;
+    std::size_t rowCount = 0;
+    std::string label;
+    bool operator==(const RowGroup&) const = default;
+  };
+
   struct SelectionSummary {
     std::size_t files = 0;
     std::size_t folders = 0;
@@ -63,6 +71,8 @@ namespace luciole {
 
     const DirectorySnapshot& snapshot() const { return m_snapshot; }
     const std::vector<EntryId>& rows() const { return m_rows; }
+    // Contiguous runs covering rows() in order; empty without grouping or with a kept root order.
+    const std::vector<RowGroup>& groups() const { return m_groups; }
     const DirectoryEntry* entry(EntryId id) const;
     // Returns the entry only if its facts are already loaded, without requesting metadata.
     const DirectoryEntry* knownEntry(EntryId id) const;
@@ -110,6 +120,9 @@ namespace luciole {
     static std::size_t sourceSlot(const std::vector<std::uint32_t>& slots, const DirectoryEntries& entries, EntryId id);
 
     void prepareSortKeys();
+    void prepareGroups();
+    void rebuildGroups();
+    bool grouped() const { return m_sort.group != GroupField::None && !m_preserveRootOrder; }
     void rebuildProjection(bool resort = true);
     void reconcileSelection();
     void notify() const;
@@ -141,6 +154,10 @@ namespace luciole {
     // Indexed like m_snapshot.entries while a text sort field is prepared; points into m_alternateSortKeys.
     std::vector<const std::string*> m_alternateKeys;
     std::optional<SortField> m_preparedSortField;
+    // Distinct groups in display order, and each source entry's index into them. Filled while grouped().
+    std::vector<std::string> m_groupLabels;
+    std::vector<std::uint32_t> m_groupBySource;
+    std::vector<RowGroup> m_groups;
     std::vector<std::uint32_t> m_sortedSources;
     FilterOptions m_sortedFilter;
     std::vector<EntryId> m_rows;

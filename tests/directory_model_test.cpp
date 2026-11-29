@@ -589,6 +589,89 @@ namespace {
     );
   }
 
+  void testGrouping() {
+    using luciole::GroupField;
+    const auto labels = [](const DirectoryModel& model) {
+      std::string result;
+      for (const auto& group : model.groups()) {
+        result += group.label + ':' + std::to_string(group.firstRow) + '+' + std::to_string(group.rowCount) + ' ';
+      }
+      return result;
+    };
+    DirectoryModel model;
+    auto data = snapshot(
+        {entry(1, "b.png"), entry(2, "a.jpg"), entry(3, "c.JPG"), entry(4, "z.pdf"), entry(5, "noext"),
+         entry(6, "dir", luciole::FileType::Directory), entry(7, ".hidden.jpg")}
+    );
+    test::editEntries(data, [](auto& entries) { entries[6].hidden = true; });
+    model.setFilter({.showHidden = true, .text = {}});
+    model.applySnapshot(data);
+    TEST_CHECK(model.groups().empty());
+
+    model.setSort({.hiddenLast = true, .group = GroupField::Extension});
+    rows(model, {6, 5, 2, 3, 7, 4, 1});
+    TEST_CHECK(labels(model) == "Folders:0+1 No Extension:1+1 jpg:2+3 pdf:5+1 png:6+1 ");
+    // Reversing another sort field reverses the entries inside each group only.
+    model.setSort({.descending = true, .group = GroupField::Extension});
+    rows(model, {6, 5, 3, 2, 7, 4, 1});
+
+    model.setSort({.group = GroupField::Name});
+    TEST_CHECK(model.groups().front().label == "A" && model.groups().back().label == "Other");
+    model.setSort({.descending = true, .group = GroupField::Name});
+    TEST_CHECK(model.groups().front().label == "Other" && model.groups().back().label == "A");
+
+    // Filtering drops emptied groups.
+    model.setSort({.group = GroupField::Extension});
+    model.setFilter({.showHidden = true, .text = "jpg"});
+    TEST_CHECK(labels(model) == "jpg:0+3 ");
+    model.setFilter({.showHidden = true, .text = {}});
+    TEST_CHECK(model.groups().size() == 5);
+
+    // Unknown metadata groups last, and regroups once it arrives.
+    data.entries = {entry(1, "a"), entry(2, "b"), entry(3, "c")};
+    test::editEntries(data, [](auto& entries) { entries[1].size = 0; });
+    model.applySnapshot(data);
+    model.setSort({.group = GroupField::Size});
+    rows(model, {2, 1, 3});
+    TEST_CHECK(labels(model) == "Empty:0+1 Unknown:1+2 ");
+    model.setSort({.field = SortField::Size, .descending = true, .group = GroupField::Size});
+    TEST_CHECK(model.groups().back().label == "Unknown");
+    test::editEntries(data, [](auto& entries) {
+      entries[0].size = 2'000'000'000;
+      entries[2].size = 1;
+    });
+    ++data.generation;
+    model.applySnapshot(data);
+    rows(model, {1, 3, 2});
+    TEST_CHECK(labels(model) == "Huge:0+1 Tiny:1+1 Empty:2+1 ");
+
+    // Dates group newest first unless the same field sorts ascending.
+    test::editEntries(data, [](auto& entries) {
+      entries[0].modifiedSeconds = 1'000'000;
+      entries[1].modifiedSeconds = 100'000'000;
+      entries[2].modifiedSeconds = 500'000'000;
+    });
+    ++data.generation;
+    model.applySnapshot(data);
+    model.setSort({.group = GroupField::Modified});
+    rows(model, {3, 2, 1});
+    model.setSort({.field = SortField::Modified, .group = GroupField::Modified});
+    rows(model, {1, 2, 3});
+    model.setSort({.field = SortField::Modified, .descending = true, .group = GroupField::Modified});
+    rows(model, {3, 2, 1});
+
+    // Tree children stay under their root, whatever their own group.
+    data = snapshot({entry(1, "b.txt"), entry(2, "folder", luciole::FileType::Directory), entry(3, "in.txt")}, 10);
+    model.setSort({.group = GroupField::Extension});
+    model.applySnapshot(data, {{3, 2}});
+    rows(model, {2, 3, 1});
+    TEST_CHECK(labels(model) == "Folders:0+2 txt:2+1 ");
+
+    model.applySnapshot(data, {}, true);
+    TEST_CHECK(model.groups().empty());
+    rows(model, {1, 2, 3});
+  }
+
   void testTypeSort() {
     DirectoryModel model;
     auto data = snapshot(
@@ -1098,6 +1181,7 @@ int main() {
     testDetailsColumnMoves();
     testDetailsColumnInsertion();
     testTypeSort();
+    testGrouping();
     testSelectionSummary();
     testFiltering();
     testBackupVisibility();

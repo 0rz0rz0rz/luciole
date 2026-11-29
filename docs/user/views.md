@@ -36,6 +36,24 @@ List headers sort by their column. Grid uses the toolbar's **Sort** menu, and th
 
 Shown hidden items sort among visible ones by default. **Hidden Last**, in the **Sort** menu and Settings, puts them after the visible ones; **Folders First** then applies within each group.
 
+## Group items
+
+**Group By**, in the **Sort** menu or **Settings → Views**, keeps items of one kind together. The sort order still applies inside each group. **None**, the default, turns grouping off.
+
+| Group By | Groups |
+| --- | --- |
+| **Extension** | Folders, files without an extension, then each extension. `.JPG` and `.jpg` share a group, `.tar.gz` is one extension, and a dotfile such as `.bashrc` has none |
+| **Type** | File types such as JPEG image |
+| **Name** | 0–9, each first letter, then Other |
+| **Size** | Folders, Empty, Tiny (below 16 KiB), Small (below 1 MiB), Medium (below 128 MiB), Large (below 1 GiB), Huge |
+| **Modified**, **Accessed**, **Created** | Today, Yesterday, Earlier This Week, Last Week, Earlier This Month, Last Month, Earlier This Year, then one group per year. Weeks start on Monday |
+| **Owner**, **Group** | The account name |
+| **Location** | The containing folder, which helps in search results |
+
+Groups run from A to Z, smallest first or newest first. When Group By and the sort field are the same, the groups also follow the sort direction. Items whose details are unavailable or still loading form an **Unknown** group at the end.
+
+**Folders First** and **Hidden Last** apply within each group. In expanded List folders only the top level is grouped, and children stay below their folder.
+
 ## Choose list columns
 
 **Settings → List Columns** controls which columns show and their order. Extra columns include accessed and created time, owner, group, permissions and location. Missing metadata shows as unavailable.
@@ -64,7 +82,7 @@ Opening uses double-click by default. **Settings → General** offers single-cli
 
 ## Remember a view per folder
 
-Turn on **Settings → Views → Remember View and Sort per Folder** so the sort menu, list headers and the Grid/List choice change only the current folder. The folder keeps them in every tab and window and across restarts, so Downloads can sort by **Created** while everything else sorts by name.
+Turn on **Settings → Views → Remember View and Sort per Folder** so the sort menu (including Group By), list headers and the Grid/List choice change only the current folder. The folder keeps them in every tab and window and across restarts, so Downloads can sort by **Created** while everything else sorts by name.
 
 Folders you never changed follow the defaults. Choose **Use Default View for This Folder**, at the end of the **Sort** menu, to remove its own settings.
 

@@ -62,6 +62,8 @@ public:
   void openBreadcrumbMenu(const luciole::Location& target, LayoutRect anchor);
   void openMenu();
   void openSortMenu(std::optional<LayoutRect> anchor = std::nullopt);
+  // The Group By radios, after a Back row.
+  void openGroupMenu();
   void openSelectionMenu();
   // Scrolls the highlighted row into view.
   void revealHighlight();
@@ -84,7 +86,7 @@ private:
   void showOpenInMenu(const luciole::ActionRequest& request);
   // Path and URI of the request's targets, or of its folder when `targets` is false.
   void showCopyLocationMenu(const luciole::ActionRequest& request, bool targets);
-  // Sort fields and order as radios, then the sort toggles.
+  // Sort fields and order as radios, then the sort toggles and the Group By menu.
   std::vector<ContextMenuControlEntry> sortEntries(const luciole::ActionRequest& request) const;
   // Shows `entries` of browser actions for `request`, after a Back row when `back` is set.
   void showActionMenu(

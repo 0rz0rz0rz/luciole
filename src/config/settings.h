@@ -130,6 +130,7 @@ namespace luciole {
     SortDescending,
     DirectoriesFirst,
     HiddenLast,
+    GroupBy,
     ViewMode,
     RememberFolderViews,
     GridIconSize,
@@ -154,6 +155,7 @@ namespace luciole {
     ChooserSortDescending,
     ChooserDirectoriesFirst,
     ChooserHiddenLast,
+    ChooserGroupBy,
     ChooserViewMode,
     ChooserShowHidden,
     ChooserGridIconSize,
@@ -242,6 +244,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> SortDescending{Id::SortDescending};
     static constexpr PreferenceKey<bool> DirectoriesFirst{Id::DirectoriesFirst};
     static constexpr PreferenceKey<bool> HiddenLast{Id::HiddenLast};
+    static constexpr PreferenceKey<luciole::GroupField> GroupBy{Id::GroupBy};
     static constexpr PreferenceKey<luciole::ViewMode> ViewMode{Id::ViewMode};
     static constexpr PreferenceKey<bool> RememberFolderViews{Id::RememberFolderViews};
     static constexpr PreferenceKey<int> GridIconSize{Id::GridIconSize};
@@ -266,6 +269,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ChooserSortDescending{Id::ChooserSortDescending};
     static constexpr PreferenceKey<bool> ChooserDirectoriesFirst{Id::ChooserDirectoriesFirst};
     static constexpr PreferenceKey<bool> ChooserHiddenLast{Id::ChooserHiddenLast};
+    static constexpr PreferenceKey<luciole::GroupField> ChooserGroupBy{Id::ChooserGroupBy};
     static constexpr PreferenceKey<luciole::ViewMode> ChooserViewMode{Id::ChooserViewMode};
     static constexpr PreferenceKey<bool> ChooserShowHidden{Id::ChooserShowHidden};
     static constexpr PreferenceKey<int> ChooserGridIconSize{Id::ChooserGridIconSize};
@@ -323,13 +327,15 @@ namespace luciole {
     std::variant<
         std::monostate, bool, int, double, SortField, ViewMode, ViewDensity, FilenameTruncation, DetailsColumnOrder,
         ToolbarOrder, ActivationMode, TypingMode, DropAction, ThumbnailPolicy, ChooserStartFolder, ColorScheme,
-        OperationsButton, std::string, KeybindConfig>
+        OperationsButton, GroupField, std::string, KeybindConfig>
         m_value;
   };
 
-  // The TOML spelling of sort fields and view modes, shared by settings.toml and the folder view state.
+  // The TOML spelling of sort fields, group fields and view modes, shared by settings.toml and the folder view state.
   std::string_view sortFieldName(SortField field);
   std::optional<SortField> sortFieldFromName(std::string_view name);
+  std::string_view groupFieldName(GroupField field);
+  std::optional<GroupField> groupFieldFromName(std::string_view name);
   std::string_view viewModeName(ViewMode mode);
   std::optional<ViewMode> viewModeFromName(std::string_view name);
 

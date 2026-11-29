@@ -41,6 +41,7 @@ corner_radius_scale = 1.0
 sort_by = "name"
 directories_first = true
 hidden_last = false
+group_by = "none"
 ```
 
 Check a file with `luciole config validate /path/to/config.toml`; it also reports unknown keys. See [Validate a file](settings.md#validate-a-file).
@@ -105,6 +106,7 @@ All keys belong in `[browser]`. Dimensions are logical pixels. View, zoom and so
 | `sort_descending` | `false` | Reverse sort direction |
 | `directories_first` | `true` | Group folders, and links to local folders, before files |
 | `hidden_last` | `false` | Sort shown hidden items after visible ones; `directories_first` applies within each group |
+| `group_by` | `"none"` | `"none"`, `"extension"`, `"type"`, `"name"`, `"size"`, `"modified"`, `"accessed"`, `"created"`, `"owner"`, `"group"`, `"location"`. See [Group items](views.md#group-items) |
 | `show_sidebar` | `true` | Show the docked sidebar in wide windows; narrow windows use a temporary drawer |
 | `sidebar_width` | `206` | Integer `160` through `400` |
 | `sidebar_tree` | `false` | Sidebar folder tree |
@@ -115,7 +117,7 @@ All keys belong in `[browser]`. Dimensions are logical pixels. View, zoom and so
 | `chooser_show_preview` | `false` | Show the side preview in file picker windows; toggling it there changes only this key |
 | `chooser_start_folder` | `"home"` | `"home"`, `"last"`: where a file picker opens when the application suggests no folder. `"last"` reopens the folder of the last accepted pick; a suggested folder always wins |
 | `chooser_view_mode` | `"list"` | `"list"`, `"grid"`; kept apart from `view_mode` |
-| `chooser_sort_by`, `chooser_sort_descending`, `chooser_directories_first`, `chooser_hidden_last` | as `sort_by` and its companions | Sorting of file picker windows, kept apart from the browser's |
+| `chooser_sort_by`, `chooser_sort_descending`, `chooser_directories_first`, `chooser_hidden_last`, `chooser_group_by` | as `sort_by` and its companions | Sorting and grouping of file picker windows, kept apart from the browser's |
 | `chooser_show_hidden` | `false` | Show hidden items in file picker windows |
 | `chooser_grid_icon_size`, `chooser_list_icon_size` | as `grid_icon_size`, `list_icon_size` | Zoom of file picker windows, kept apart from the browser's |
 | `preview_width` | `320` | Integer `208` through `800` |

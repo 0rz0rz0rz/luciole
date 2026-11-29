@@ -522,7 +522,11 @@ void luciole::BrowserController::updateMetadataPolicy() {
                       return request.ids.size() > 512;
                     });
   m_session.setCatalogueEnabled(
-      !m_tree && m_model.sort().field == SortField::Name && m_model.selection().selected.size() <= 512 && !bulk
+      !m_tree
+      && m_model.sort().field == SortField::Name
+      && !groupNeedsMetadata(m_model.sort().group)
+      && m_model.selection().selected.size() <= 512
+      && !bulk
   );
   if (lifetime.expired()) {
     return;

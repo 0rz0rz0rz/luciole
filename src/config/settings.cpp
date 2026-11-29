@@ -56,6 +56,19 @@ namespace {
        {luciole::SortField::Permissions, "permissions"},
        {luciole::SortField::Location, "location"}}
   );
+  constexpr auto kGroupFields = std::to_array<Named<luciole::GroupField>>(
+      {{luciole::GroupField::None, "none"},
+       {luciole::GroupField::Extension, "extension"},
+       {luciole::GroupField::Type, "type"},
+       {luciole::GroupField::Name, "name"},
+       {luciole::GroupField::Size, "size"},
+       {luciole::GroupField::Modified, "modified"},
+       {luciole::GroupField::Accessed, "accessed"},
+       {luciole::GroupField::Created, "created"},
+       {luciole::GroupField::Owner, "owner"},
+       {luciole::GroupField::Group, "group"},
+       {luciole::GroupField::Location, "location"}}
+  );
   constexpr auto kViewModes = std::to_array<Named<luciole::ViewMode>>(
       {{luciole::ViewMode::List, "list"}, {luciole::ViewMode::Grid, "grid"}, {luciole::ViewMode::Miller, "miller"}}
   );
@@ -405,6 +418,7 @@ namespace {
       describe(P::SortDescending, "sort_descending", [](S& s) -> auto& { return s.sort.descending; }),
       describe(P::DirectoriesFirst, "directories_first", [](S& s) -> auto& { return s.sort.directoriesFirst; }),
       describe(P::HiddenLast, "hidden_last", [](S& s) -> auto& { return s.sort.hiddenLast; }),
+      describe(P::GroupBy, "group_by", [](S& s) -> auto& { return s.sort.group; }, {kGroupFields}),
       describe(P::ViewMode, "view_mode", [](S& s) -> auto& { return s.viewMode; }, {kViewModes}),
       describe(P::RememberFolderViews, "remember_folder_views", [](S& s) -> auto& { return s.rememberFolderViews; }),
       describe(
@@ -453,6 +467,9 @@ namespace {
           [](S& s) -> auto& { return s.chooserSort.directoriesFirst; }
       ),
       describe(P::ChooserHiddenLast, "chooser_hidden_last", [](S& s) -> auto& { return s.chooserSort.hiddenLast; }),
+      describe(
+          P::ChooserGroupBy, "chooser_group_by", [](S& s) -> auto& { return s.chooserSort.group; }, {kGroupFields}
+      ),
       describe(
           P::ChooserViewMode, "chooser_view_mode", [](S& s) -> auto& { return s.chooserViewMode; }, {kChooserViewModes}
       ),
@@ -790,6 +807,7 @@ template luciole::TypingMode& luciole::preferenceValue(BrowserSettings&, Prefere
 template luciole::DropAction& luciole::preferenceValue(BrowserSettings&, PreferenceKey<DropAction>);
 template luciole::SortField& luciole::preferenceValue(BrowserSettings&, PreferenceKey<SortField>);
 template luciole::ViewMode& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ViewMode>);
+template luciole::GroupField& luciole::preferenceValue(BrowserSettings&, PreferenceKey<GroupField>);
 template luciole::ViewDensity& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ViewDensity>);
 template luciole::FilenameTruncation& luciole::preferenceValue(BrowserSettings&, PreferenceKey<FilenameTruncation>);
 template luciole::DetailsColumnOrder& luciole::preferenceValue(BrowserSettings&, PreferenceKey<DetailsColumnOrder>);
@@ -806,6 +824,7 @@ template const luciole::TypingMode& luciole::preferenceValue(const BrowserSettin
 template const luciole::DropAction& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<DropAction>);
 template const luciole::SortField& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<SortField>);
 template const luciole::ViewMode& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ViewMode>);
+template const luciole::GroupField& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<GroupField>);
 template const luciole::ViewDensity& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ViewDensity>);
 template const luciole::FilenameTruncation&
 luciole::preferenceValue(const BrowserSettings&, PreferenceKey<FilenameTruncation>);
@@ -827,6 +846,14 @@ std::string_view luciole::sortFieldName(SortField field) {
 std::optional<luciole::SortField> luciole::sortFieldFromName(std::string_view name) {
   const auto* found = std::ranges::find(kSortFields, name, &Named<SortField>::name);
   return found != kSortFields.end() ? std::optional(found->value) : std::nullopt;
+}
+std::string_view luciole::groupFieldName(GroupField field) {
+  const auto* found = std::ranges::find(kGroupFields, field, &Named<GroupField>::value);
+  return found != kGroupFields.end() ? found->name : std::string_view{};
+}
+std::optional<luciole::GroupField> luciole::groupFieldFromName(std::string_view name) {
+  const auto* found = std::ranges::find(kGroupFields, name, &Named<GroupField>::name);
+  return found != kGroupFields.end() ? std::optional(found->value) : std::nullopt;
 }
 std::string_view luciole::viewModeName(ViewMode mode) {
   const auto* found = std::ranges::find(kViewModes, mode, &Named<ViewMode>::value);

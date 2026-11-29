@@ -1619,6 +1619,7 @@ void BrowserPage::runAction(
     page.copyPaths(call.action, call.request, call.targets);
   };
   static constexpr auto sort = [](BrowserPage& page, const Call& call) { page.sortAction(call.action); };
+  static constexpr auto group = [](BrowserPage& page, const Call& call) { page.groupAction(call.action); };
   static constexpr auto createItem = [](BrowserPage& page, const Call& call) {
     page.m_createController.openCreateItem(
         *call.request.folder,
@@ -1660,6 +1661,18 @@ void BrowserPage::runAction(
       {Action::Descending, sort},
       {Action::FoldersFirst, sort},
       {Action::HiddenLast, sort},
+      {Action::GroupMenu, [](BrowserPage& page, const Call&) { page.m_menuController.openGroupMenu(); }},
+      {Action::GroupNone, group},
+      {Action::GroupExtension, group},
+      {Action::GroupType, group},
+      {Action::GroupName, group},
+      {Action::GroupSize, group},
+      {Action::GroupModified, group},
+      {Action::GroupAccessed, group},
+      {Action::GroupCreated, group},
+      {Action::GroupOwner, group},
+      {Action::GroupGroup, group},
+      {Action::GroupLocation, group},
       {Action::ResetFolderView,
        [](BrowserPage& page, const Call& call) { page.m_folderView.reset(*call.request.folder); }},
       {Action::Open, [](BrowserPage& page, const Call& call) { page.openTargets(call.targets); }},
@@ -1823,6 +1836,16 @@ void BrowserPage::sortAction(Action action) {
     options.field = field;
     options.descending = false;
   }
+  changeSort(options);
+}
+
+void BrowserPage::groupAction(Action action) {
+  static_assert(
+      std::to_underlying(Action::GroupLocation) - std::to_underlying(Action::GroupNone)
+      == std::to_underlying(luciole::GroupField::Location)
+  );
+  auto options = browser().model().sort();
+  options.group = static_cast<luciole::GroupField>(std::to_underlying(action) - std::to_underlying(Action::GroupNone));
   changeSort(options);
 }
 
@@ -2289,6 +2312,7 @@ void BrowserPage::changeSort(luciole::SortOptions options) {
           {luciole::BrowserPreference::ChooserSortDescending, options.descending},
           {luciole::BrowserPreference::ChooserDirectoriesFirst, options.directoriesFirst},
           {luciole::BrowserPreference::ChooserHiddenLast, options.hiddenLast},
+          {luciole::BrowserPreference::ChooserGroupBy, options.group},
       });
     } else {
       m_preferences.saveSort(options);
@@ -2554,10 +2578,17 @@ void BrowserPage::syncBrowser() {
       ? (sort.descending ? "newest first" : "oldest first")
       : sort.field == luciole::SortField::Size ? (sort.descending ? "largest first" : "smallest first")
                                                : (sort.descending ? "Z to A" : "A to Z");
+  std::string grouping;
+  if (sort.group != luciole::GroupField::None) {
+    std::string name(luciole::groupFieldLabel(sort.group));
+    // The labels are ASCII.
+    name.front() = static_cast<char>(name.front() - 'A' + 'a');
+    grouping = std::format(" · Grouped by {}", name);
+  }
   m_menuButton->setTooltip(
       std::format(
-          "View options: {}, {}{}{}{}", field, direction, sort.directoriesFirst ? " · Folders first" : "",
-          sort.hiddenLast ? " · Hidden last" : "", m_folderView.sortCustomized() ? " · This folder" : ""
+          "View options: {}, {}{}{}{}{}", field, direction, sort.directoriesFirst ? " · Folders first" : "",
+          sort.hiddenLast ? " · Hidden last" : "", grouping, m_folderView.sortCustomized() ? " · This folder" : ""
       )
   );
   const bool grid = m_viewMode == luciole::ViewMode::Grid;

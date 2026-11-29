@@ -231,11 +231,67 @@ namespace luciole {
     return found == kColumnSortFields.end() ? std::string_view{}
                                             : kDetailsColumnGlyphs[found - kColumnSortFields.begin()];
   }
+  // What rows are grouped by; the group orders rows ahead of every sort option.
+  enum class GroupField : std::uint8_t {
+    None,
+    Extension,
+    Type,
+    Name,
+    Size,
+    Modified,
+    Accessed,
+    Created,
+    Owner,
+    Group,
+    Location
+  };
+  inline constexpr std::array<std::string_view, 11> kGroupFieldLabels{"None",  "Extension", "Type",     "Name",
+                                                                      "Size",  "Modified",  "Accessed", "Created",
+                                                                      "Owner", "Group",     "Location"};
+  constexpr std::string_view groupFieldLabel(GroupField field) {
+    const auto index = static_cast<std::size_t>(field);
+    return index < kGroupFieldLabels.size() ? kGroupFieldLabels[index] : std::string_view{};
+  }
+  // The sort field holding the same value; reversing that sort also reverses the groups.
+  constexpr std::optional<SortField> groupSortField(GroupField field) {
+    switch (field) {
+    case GroupField::None:
+    case GroupField::Extension:
+      return std::nullopt;
+    case GroupField::Type:
+      return SortField::Type;
+    case GroupField::Name:
+      return SortField::Name;
+    case GroupField::Size:
+      return SortField::Size;
+    case GroupField::Modified:
+      return SortField::Modified;
+    case GroupField::Accessed:
+      return SortField::Accessed;
+    case GroupField::Created:
+      return SortField::Created;
+    case GroupField::Owner:
+      return SortField::Owner;
+    case GroupField::Group:
+      return SortField::Group;
+    case GroupField::Location:
+      return SortField::Location;
+    }
+    return std::nullopt;
+  }
+  // Whether grouping needs facts beyond an entry's name, kind and folder.
+  constexpr bool groupNeedsMetadata(GroupField field) {
+    return field != GroupField::None
+        && field != GroupField::Extension
+        && field != GroupField::Name
+        && field != GroupField::Location;
+  }
   struct SortOptions {
     SortField field = SortField::Name;
     bool descending = false;
     bool directoriesFirst = true;
     bool hiddenLast = false;
+    GroupField group = GroupField::None;
     bool operator==(const SortOptions&) const = default;
   };
 
