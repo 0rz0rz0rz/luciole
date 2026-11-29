@@ -11,6 +11,7 @@
 #include "thumbnails/preview_service.h"
 #include "thumbnails/thumbnail_service.h"
 #include "ui/browser/action_shortcuts.h"
+#include "ui/browser/file_view.h"
 #include "ui/browser/preview_layout.h"
 #include "ui/builders.h"
 #include "ui/controls/file_preview_view.h"
@@ -156,11 +157,15 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
             ? static_cast<std::ptrdiff_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()))
             : 1;
         // Clamped like the grid: Down from the last full row lands on the last item.
-        const auto index = std::clamp(
-            static_cast<std::ptrdiff_t>(found - rows.begin()) + (previous ? -stride : stride), std::ptrdiff_t{0},
-            static_cast<std::ptrdiff_t>(rows.size()) - 1
-        );
-        model.select(rows[static_cast<std::size_t>(index)]);
+        const auto row = static_cast<std::size_t>(found - rows.begin());
+        const auto* layout = m_page.fileList() ? &m_page.fileAdapter().layout() : nullptr;
+        const auto index = vertical && layout && layout->grouped()
+            ? layout->verticalStep(row, previous ? -1 : 1)
+            : static_cast<std::size_t>(std::clamp(
+                  static_cast<std::ptrdiff_t>(row) + (previous ? -stride : stride), std::ptrdiff_t{0},
+                  static_cast<std::ptrdiff_t>(rows.size()) - 1
+              ));
+        model.select(rows[index]);
       }
     }
     sync();

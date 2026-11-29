@@ -67,6 +67,14 @@ VirtualGridView* MillerView::view(std::size_t index) const {
   return found == m_views.end() ? nullptr : found->second.grid;
 }
 VirtualGridView* MillerView::focusedView() const { return view(m_columns.focused()); }
+const luciole::FileViewAdapter* MillerView::adapterOf(const VirtualGridView* grid) const {
+  for (const auto& [id, column] : m_views) {
+    if (column.grid == grid) {
+      return column.adapter.get();
+    }
+  }
+  return nullptr;
+}
 void MillerView::setRenamingEntry(std::optional<luciole::EntryId> entry) {
   if (m_renamingEntry == entry) {
     return;
@@ -213,15 +221,13 @@ void MillerView::synchronize() {
         focus(indexOf(id));
       }
     });
-    source->browser->setCaptureViewport([grid, controller = source->browser.get()] {
-      const auto first = grid->firstVisibleIndex();
-      const auto& rows = controller->model().rows();
+    source->browser->setCaptureViewport([grid, adapter = adapter.get(), controller = source->browser.get()] {
       return luciole::BrowseViewport{
           .mode = luciole::ViewMode::Miller,
           .iconSize = controller->viewport().iconSize,
           .vertical = grid->scrollView().scrollOffset(),
           .withinRow = grid->firstVisibleOffset(),
-          .first = first && *first < rows.size() ? std::optional(rows[*first]) : std::nullopt
+          .first = adapter->entryFrom(grid->firstVisibleIndex())
       };
     });
     auto divider = std::make_unique<InputArea>();
@@ -346,9 +352,8 @@ void MillerView::synchronize() {
     if (view.path != path) {
       view.path = path;
       if (path) {
-        const auto found = std::ranges::find(model.rows(), *path);
-        if (found != model.rows().end()) {
-          view.grid->scrollToIndex(static_cast<std::size_t>(found - model.rows().begin()));
+        if (const auto index = view.adapter->revealIndexOf(*path)) {
+          view.grid->scrollToIndex(*index);
         }
       }
     }

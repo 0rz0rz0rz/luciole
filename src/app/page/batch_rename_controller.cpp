@@ -10,6 +10,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/browser/file_error_text.h"
+#include "ui/browser/file_view.h"
 #include "ui/controls/input.h"
 #include "ui/controls/virtual_grid_view.h"
 #include "ui/dialogs/batch_rename_dialog.h"
@@ -189,8 +190,9 @@ void BatchRenameController::revealRenamed(VirtualGridView& list) {
       }
       browser.model().replaceSelection(ids);
       if (!ids.empty()) {
-        const auto found = std::ranges::find(model.rows(), ids.front());
-        list.scrollToIndex(static_cast<std::size_t>(found - model.rows().begin()));
+        if (const auto index = m_page.fileAdapter().revealIndexOf(ids.front())) {
+          list.scrollToIndex(*index);
+        }
       }
     }
     // Staging emits several monitor events. Keep reconciling while the results

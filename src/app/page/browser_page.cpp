@@ -143,9 +143,7 @@ BrowserPage::BrowserPage(
       viewport.vertical = m_list->scrollView().scrollOffset();
       viewport.horizontal = m_detailsHeader.offset();
       viewport.withinRow = m_list->firstVisibleOffset();
-      if (const auto first = m_list->firstVisibleIndex(); first && *first < browser().model().rows().size()) {
-        viewport.first = browser().model().rows()[*first];
-      }
+      viewport.first = fileAdapter().entryFrom(m_list->firstVisibleIndex());
     }
     return viewport;
   });
@@ -765,9 +763,7 @@ void BrowserPage::hide() {
         m_list->scrollView().scrollOffset(),
         m_detailsHeader.offset(),
         m_list->firstVisibleOffset(),
-        m_list->firstVisibleIndex() && *m_list->firstVisibleIndex() < browser().model().rows().size()
-            ? std::optional(browser().model().rows()[*m_list->firstVisibleIndex()])
-            : std::nullopt
+        fileAdapter().entryFrom(m_list->firstVisibleIndex())
     };
     // Releasing the cells lets the shared ThumbnailService evict this page's thumbnails when its budget needs room.
     m_list->setAdapter(nullptr);
@@ -1028,7 +1024,8 @@ std::optional<luciole::FileTooltipTarget> BrowserPage::fileTooltipAt(float x, fl
   }
   const auto index = view ? view->itemAtScene(x, y) : std::nullopt;
   const auto bounds = index ? view->itemRect(*index) : std::nullopt;
-  if (!bounds || *index >= controller->model().rows().size()) {
+  const auto id = bounds ? adapterOf(view).entryAt(*index) : std::nullopt;
+  if (!id) {
     return std::nullopt;
   }
   if (m_viewMode == luciole::ViewMode::Grid) {
@@ -1040,7 +1037,7 @@ std::optional<luciole::FileTooltipTarget> BrowserPage::fileTooltipAt(float x, fl
       return std::nullopt;
     }
   }
-  const auto* entry = controller->model().entry(controller->model().rows()[*index]);
+  const auto* entry = controller->model().entry(*id);
   if (!entry) {
     return std::nullopt;
   }
@@ -1064,8 +1061,9 @@ bool BrowserPage::openInNewTab(float x, float y) {
       ? (m_savedSettings.switchToNewTab ? WorkspaceCommand::NewBackgroundTab : WorkspaceCommand::NewTab)
       : WorkspaceCommand::OpenTab;
   if (m_list && m_list->containsScenePoint(x, y)) {
-    if (auto index = m_list->itemAtScene(x, y); index && *index < browser().model().rows().size()) {
-      const auto* entry = browser().model().entry(browser().model().rows()[*index]);
+    const auto index = m_list->itemAtScene(x, y);
+    if (const auto id = index ? fileAdapter().entryAt(*index) : std::nullopt) {
+      const auto* entry = browser().model().entry(*id);
       if (entry && entry->isFolderLink()) {
         m_workspaceRequest(command, entry->navigationLocation());
       }
@@ -1989,6 +1987,15 @@ float BrowserPage::pointerY() const { return m_pointerY; }
 Node& BrowserPage::upButton() { return *m_up; }
 
 VirtualGridView* BrowserPage::fileList() { return m_list; }
+const luciole::FileViewAdapter& BrowserPage::fileAdapter() const { return adapterOf(m_list); }
+const luciole::FileViewAdapter& BrowserPage::adapterOf(const VirtualGridView* grid) const {
+  if (grid != m_regularList && m_millerView != nullptr) {
+    if (const auto* column = m_millerView->adapterOf(grid)) {
+      return *column;
+    }
+  }
+  return m_appliedViewMode == luciole::ViewMode::Grid ? m_gridAdapter : m_listAdapter;
+}
 
 Flex& BrowserPage::filePane() { return *m_filePane; }
 
@@ -2272,10 +2279,9 @@ void BrowserPage::captureViewAnchor() {
   if (m_list == nullptr) {
     return;
   }
-  const auto first = m_list->firstVisibleIndex();
-  const auto& rows = browser().model().rows();
-  if (first && *first < rows.size()) {
-    m_viewAnchor = rows[*first];
+  const auto first = fileAdapter().entryFrom(m_list->firstVisibleIndex());
+  if (first) {
+    m_viewAnchor = first;
   }
 }
 
@@ -2631,20 +2637,13 @@ void BrowserPage::syncBrowser() {
     m_list->setVisible(!empty);
     m_list->setParticipatesInLayout(!empty);
   }
-  std::optional<std::size_t> focus;
-  if (model.selection().focused) {
-    const auto found = std::ranges::find(model.rows(), *model.selection().focused);
-    if (found != model.rows().end()) {
-      focus = static_cast<std::size_t>(std::distance(model.rows().begin(), found));
-    }
-  }
-  m_list->setSelectedIndex(focus, false);
+  const auto& focused = model.selection().focused;
+  m_list->setSelectedIndex(focused ? fileAdapter().indexOf(*focused) : std::nullopt, false);
   m_list->notifyDataChanged();
   m_renameController.applyPendingReveal();
   if (const auto reveal = m_fileKeys.takeReveal(); reveal && model.selection().focused == reveal) {
-    const auto found = std::ranges::find(model.rows(), *reveal);
-    if (found != model.rows().end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(found - model.rows().begin()));
+    if (const auto index = fileAdapter().revealIndexOf(*reveal)) {
+      m_list->scrollToIndex(*index);
     }
   }
   m_batchRename.revealRenamed(*m_list);
@@ -2675,9 +2674,8 @@ void BrowserPage::revealPendingTargets() {
   m_revealScannedGeneration.reset();
   const bool properties = std::exchange(m_revealProperties, false);
   if (!ids.empty() && browser().model().replaceSelection(ids)) {
-    const auto found = std::ranges::find(model.rows(), ids.front());
-    if (found != model.rows().end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(found - model.rows().begin()));
+    if (const auto index = fileAdapter().revealIndexOf(ids.front())) {
+      m_list->scrollToIndex(*index);
     }
     if (properties) {
       const std::weak_ptr<int> lifetime = m_lifetime;
@@ -2831,10 +2829,8 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
     m_list->scrollView().requestScrollToOffset(0);
   }
   if (m_viewAnchor) {
-    const auto& rows = browser().model().rows();
-    const auto found = std::ranges::find(rows, *m_viewAnchor);
-    if (found != rows.end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(std::distance(rows.begin(), found)), true);
+    if (const auto index = fileAdapter().anchorIndexOf(*m_viewAnchor)) {
+      m_list->scrollToIndex(*index, true);
     }
     m_viewAnchor.reset();
   }
@@ -2842,10 +2838,8 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
     const auto viewport = *m_pendingHistoryViewport;
     m_pendingHistoryViewport.reset();
     m_detailsHeader.setOffset(viewport.horizontal);
-    const auto& rows = browser().model().rows();
-    const auto found = viewport.first ? std::ranges::find(rows, *viewport.first) : rows.end();
-    if (found != rows.end()) {
-      m_list->scrollToIndex(static_cast<std::size_t>(found - rows.begin()), true, viewport.withinRow);
+    if (const auto index = viewport.first ? fileAdapter().anchorIndexOf(*viewport.first) : std::nullopt) {
+      m_list->scrollToIndex(*index, true, viewport.withinRow);
     } else {
       m_list->scrollView().requestScrollToOffset(viewport.vertical);
     }

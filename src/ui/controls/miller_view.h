@@ -22,6 +22,8 @@ public:
   VirtualGridView* focusedView() const;
   std::optional<std::size_t> columnAt(float x, float y) const;
   VirtualGridView* view(std::size_t index) const;
+  // The adapter of a column's grid; null for a grid of no column.
+  const luciole::FileViewAdapter* adapterOf(const VirtualGridView* grid) const;
   void setRenamingEntry(std::optional<luciole::EntryId> entry);
   std::optional<LayoutRect> entryNameRect(luciole::EntryId id, float singleLineHeight = 0.0F) const;
   LayoutRect viewportRect() const;

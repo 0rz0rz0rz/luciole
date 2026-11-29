@@ -11,6 +11,7 @@
 #include "ui/browser/file_icon.h"
 #include "ui/browser/file_view_metrics.h"
 #include "ui/builders.h"
+#include "ui/controls/group_headers.h"
 #include "ui/controls/selection_contour.h"
 #include "ui/style.h"
 
@@ -404,7 +405,44 @@ luciole::FileViewAdapter::FileViewAdapter(
     : m_browser(browser), m_icons(icons), m_thumbnails(thumbnails), m_mode(mode), m_modifiers(std::move(modifiers)),
       m_focused(std::move(focused)) {}
 
-std::size_t luciole::FileViewAdapter::itemCount() const { return m_browser.model().rows().size(); }
+const luciole::GroupedLayout& luciole::FileViewAdapter::layout() const {
+  const auto& model = m_browser.model();
+  if (m_layoutSerial != model.projectionSerial()) {
+    m_layoutSerial = model.projectionSerial();
+    // Grid tiles show no group headers.
+    const auto groups = m_mode == ViewMode::Grid ? std::span<const RowGroup>{} : std::span(model.groups());
+    m_layout.rebuild(groups, model.rows().size(), 1);
+  }
+  return m_layout;
+}
+
+std::optional<luciole::EntryId> luciole::FileViewAdapter::entryAt(std::size_t index) const {
+  const auto row = layout().rowAt(index);
+  const auto& rows = m_browser.model().rows();
+  return row && *row < rows.size() ? std::optional(rows[*row]) : std::nullopt;
+}
+
+std::optional<luciole::EntryId> luciole::FileViewAdapter::entryFrom(std::optional<std::size_t> index) const {
+  const auto row = index ? layout().rowFrom(*index) : std::nullopt;
+  const auto& rows = m_browser.model().rows();
+  return row && *row < rows.size() ? std::optional(rows[*row]) : std::nullopt;
+}
+
+std::optional<std::size_t> luciole::FileViewAdapter::indexOf(EntryId id) const {
+  const auto row = m_browser.model().rowOf(id);
+  return row ? std::optional(layout().indexOfRow(*row)) : std::nullopt;
+}
+
+std::optional<std::size_t> luciole::FileViewAdapter::anchorIndexOf(EntryId id) const {
+  const auto row = m_browser.model().rowOf(id);
+  return row ? std::optional(layout().anchorOfRow(*row)) : std::nullopt;
+}
+
+std::optional<std::size_t> luciole::FileViewAdapter::revealIndexOf(EntryId id) const {
+  return m_browser.model().rowOf(id) == 0 ? anchorIndexOf(id) : indexOf(id);
+}
+
+std::size_t luciole::FileViewAdapter::itemCount() const { return layout().size(); }
 std::unique_ptr<Node> luciole::FileViewAdapter::createTile() {
   if (m_mode == ViewMode::Grid) {
     return std::make_unique<FileTile>(m_icons, m_thumbnails);
@@ -412,35 +450,47 @@ std::unique_ptr<Node> luciole::FileViewAdapter::createTile() {
   return std::make_unique<FileRow>(m_icons, m_thumbnails, m_mode == ViewMode::Miller);
 }
 
-std::unique_ptr<Node> luciole::FileViewAdapter::createDecoration() { return std::make_unique<SelectionContour>(); }
-void luciole::FileViewAdapter::bindDecoration(Node& decoration, const VirtualGridDecorationLayout& layout) {
+std::unique_ptr<Node> luciole::FileViewAdapter::createDecoration() { return std::make_unique<FileViewDecoration>(); }
+void luciole::FileViewAdapter::bindDecoration(Node& decoration, const VirtualGridDecorationLayout& grid) {
   const auto& model = m_browser.model();
-  std::vector<std::uint8_t> selected(((layout.itemCount + layout.columns - 1) / layout.columns) * layout.columns, 0);
-  for (std::size_t i = 0; i < layout.itemCount && layout.firstIndex + i < model.rows().size(); ++i) {
-    const auto id = model.rows()[layout.firstIndex + i];
+  const auto& cells = layout();
+  std::vector<std::uint8_t> selected(((grid.itemCount + grid.columns - 1) / grid.columns) * grid.columns, 0);
+  std::vector<GroupHeaderLine> headers;
+  for (std::size_t i = 0; i < grid.itemCount && grid.firstIndex + i < cells.size(); ++i) {
+    const auto cell = cells.item(grid.firstIndex + i);
+    if (cell.kind == GroupedLayout::Kind::Header) {
+      const auto& group = model.groups()[cell.index];
+      headers.push_back(
+          {.top = static_cast<float>(i / grid.columns) * (grid.cellHeight + grid.rowGap),
+           .label = group.label,
+           .count = group.rowCount}
+      );
+    }
+    if (cell.kind != GroupedLayout::Kind::Entry) {
+      continue;
+    }
+    const auto id = model.rows()[cell.index];
     const bool renaming = m_renamingEntry && id == *m_renamingEntry;
-    const auto col = i % layout.columns;
-    const auto visual = (i / layout.columns) * layout.columns + (layout.rtl ? layout.columns - col - 1 : col);
+    const auto col = i % grid.columns;
+    const auto visual = (i / grid.columns) * grid.columns + (grid.rtl ? grid.columns - col - 1 : col);
     selected[visual] = m_columnActive && !renaming && model.selection().selected.contains(id) ? 1 : 0;
   }
-  decoration.setVisible(std::ranges::any_of(selected, [](auto value) { return value != 0; }));
-  static_cast<SelectionContour&>(decoration)
-      .bind(
-          std::move(selected), layout.columns, layout.cellWidth + layout.columnGap, layout.cellHeight + layout.rowGap
-      );
+  auto& art = static_cast<FileViewDecoration&>(decoration);
+  const bool contoured = std::ranges::any_of(selected, [](auto value) { return value != 0; });
+  art.contour().setVisible(contoured);
+  decoration.setVisible(contoured || !headers.empty());
+  art.contour().bind(std::move(selected), grid.columns, grid.cellWidth + grid.columnGap, grid.cellHeight + grid.rowGap);
+  art.bindHeaders(std::move(headers), grid.cellHeight, grid.rtl);
 }
 
 std::string luciole::FileViewAdapter::itemTooltip(std::size_t index) const {
   const auto& model = m_browser.model();
-  if (m_mode == ViewMode::Grid || index >= model.rows().size()) {
+  const auto id = entryAt(index);
+  if (m_mode == ViewMode::Grid || !id || (m_renamingEntry && *id == *m_renamingEntry)) {
     return {};
   }
-  const auto id = model.rows()[index];
-  if (m_renamingEntry && id == *m_renamingEntry) {
-    return {};
-  }
-  const auto* entry = model.entry(id);
-  return entry != nullptr ? std::format("{}\n{}", entry->displayName(), model.typeLabel(id)) : std::string{};
+  const auto* entry = model.entry(*id);
+  return entry != nullptr ? std::format("{}\n{}", entry->displayName(), model.typeLabel(*id)) : std::string{};
 }
 
 std::optional<LayoutRect> luciole::FileViewAdapter::entryNameRect(EntryId id, float singleLineHeight) const {
@@ -497,10 +547,19 @@ void luciole::FileViewAdapter::reveal(Node& tile, EntryId id) {
 }
 void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, bool hovered) {
   const auto& model = m_browser.model();
-  if (index >= model.rows().size()) {
+  const auto found = entryAt(index);
+  if (!found) {
+    // A header or padding cell stays blank; the decoration draws headers.
+    if (index < layout().size()) {
+      if (tile.animationManager() != nullptr) {
+        tile.animationManager()->cancelForOwner(&tile);
+      }
+      tile.setOpacity(0.0F);
+      m_tiles[&tile].entry.reset();
+    }
     return;
   }
-  const auto id = model.rows()[index];
+  const auto id = *found;
   auto& state = m_tiles[&tile];
   if (state.entry != id) {
     // A recycled slot may still be fading in its previous entry.
@@ -559,11 +618,12 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
 }
 
 bool luciole::FileViewAdapter::onPointerPress(std::size_t index, float x, float, float width, float) {
-  if (index >= itemCount()) {
+  const auto found = entryAt(index);
+  if (!found) {
     return true;
   }
   const auto modifiers = m_modifiers();
-  const auto id = m_browser.model().rows()[index];
+  const auto id = *found;
   const auto tree = m_mode == ViewMode::List ? m_browser.treeRow(id) : TreeRowInfo{};
   const float startX = Style::rtl() ? width - x : x;
   const float prefix = treePrefixWidth(tree.depth, m_columns.nameWidth, fileRowIconSize(m_rowIconSize));
@@ -617,7 +677,7 @@ bool luciole::FileViewAdapter::onPointerDrag(std::optional<std::size_t>, float, 
 VirtualGridAdapter::PointerReleaseResult luciole::FileViewAdapter::onPointerRelease(std::optional<std::size_t> index) {
   if (const auto expander = std::exchange(m_expanderPress, std::nullopt)) {
     m_lastClick.reset();
-    if (index && *index < itemCount() && m_browser.model().rows()[*index] == *expander) {
+    if (index && entryAt(*index) == *expander) {
       (void)m_browser.toggleFolder(*expander);
     }
     return {.rebind = true, .activateIndex = std::nullopt};
@@ -627,7 +687,7 @@ VirtualGridAdapter::PointerReleaseResult luciole::FileViewAdapter::onPointerRele
   m_areaBaseline.clear();
   const auto pressed = std::exchange(m_pressed, std::nullopt);
   const bool dragged = std::exchange(m_dragged, false);
-  if (!pressed || !index || *index >= itemCount() || m_browser.model().rows()[*index] != *pressed || dragged) {
+  if (!pressed || !index || entryAt(*index) != *pressed || dragged) {
     m_lastClick.reset();
     return {};
   }
@@ -684,10 +744,11 @@ void luciole::FileViewAdapter::setDragCallback(
 }
 void luciole::FileViewAdapter::onSecondaryActivate(std::size_t index, float x, float y) {
   auto& model = m_browser.model();
-  if (index >= model.rows().size()) {
+  const auto found = entryAt(index);
+  if (!found) {
     return;
   }
-  const auto id = model.rows()[index];
+  const auto id = *found;
   if (!model.selection().selected.contains(id)) {
     model.select(id);
   } else {
@@ -726,10 +787,17 @@ bool luciole::FileViewAdapter::onAreaSelection(const std::vector<std::size_t>& i
   }
   auto selected = m_areaBaseline;
   for (const auto index : indices) {
-    if (index >= m_areaRows.size()) {
+    if (index >= layout().size()) {
       return false;
     }
-    const auto id = m_areaRows[index];
+    const auto row = layout().rowAt(index);
+    if (!row) {
+      continue;
+    }
+    if (*row >= m_areaRows.size()) {
+      return false;
+    }
+    const auto id = m_areaRows[*row];
     if (!m_areaToggle || !selected.erase(id)) {
       selected.insert(id);
     }
@@ -751,10 +819,12 @@ bool luciole::FileViewAdapter::areaSelectionCurrent() const {
 
 bool luciole::FileViewAdapter::itemHitTest(std::size_t index, float x, float y, float width, float height) const {
   const auto& model = m_browser.model();
-  if (index >= model.rows().size()) {
-    return true;
+  const auto found = entryAt(index);
+  if (!found) {
+    // Headers and padding act as empty space.
+    return index >= layout().size();
   }
-  const auto id = model.rows()[index];
+  const auto id = *found;
   // A selected item is draggable wherever its selection color is drawn.
   if (m_columnActive && model.selection().selected.contains(id)) {
     return true;
@@ -779,9 +849,7 @@ bool luciole::FileViewAdapter::itemHitTest(std::size_t index, float x, float y, 
 
 void luciole::FileViewAdapter::onActivate(std::size_t index) {
   Logger("file-launch").debug("File-view activation received");
-  if (index < itemCount()) {
-    if (m_activate) {
-      m_activate(m_browser.model().rows()[index]);
-    }
+  if (const auto id = entryAt(index); id && m_activate) {
+    m_activate(*id);
   }
 }

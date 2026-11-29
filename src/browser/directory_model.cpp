@@ -595,6 +595,7 @@ void luciole::DirectoryModel::rebuildProjection(bool resort) {
     }
   }
   rebuildGroups();
+  ++m_projectionSerial;
   reconcileSelection();
 }
 

@@ -17,6 +17,7 @@
 #include "thumbnails/file_icon_cache.h"
 #include "thumbnails/thumbnail_service.h"
 #include "ui/browser/file_icon.h"
+#include "ui/browser/file_view.h"
 #include "ui/browser/places_sidebar.h"
 #include "ui/builders.h"
 #include "ui/controls/miller_view.h"
@@ -309,8 +310,8 @@ std::optional<std::pair<luciole::Location, LayoutRect>> DragDropController::fore
   }
   // A file row drops into the shown folder, like empty space.
   if (const auto index = m_page.fileList()->visible() ? m_page.fileList()->itemAtScene(x, y) : std::nullopt) {
-    const auto& rows = m_page.browser().model().rows();
-    const auto* entry = *index < rows.size() ? m_page.browser().model().entry(rows[*index]) : nullptr;
+    const auto id = m_page.fileAdapter().entryAt(*index);
+    const auto* entry = id ? m_page.browser().model().entry(*id) : nullptr;
     if (entry && !entry->symlink && entry->type == luciole::FileType::Directory) {
       auto location = entry->location();
       if (!luciole::transferDestinationSupported(location)) {
@@ -457,8 +458,10 @@ std::optional<DragDropController::DropTarget> DragDropController::dropTarget() c
       const auto* grid = m_page.millerView().view(*index);
       const auto& model = m_miller.columns()[*index]->browser->model();
       // A file row drops into the column's folder, like empty space; an invalid folder row denies.
-      if (const auto row = grid->itemAtScene(m_page.pointerX(), m_page.pointerY()); row && *row < model.rows().size()) {
-        const auto* entry = model.entry(model.rows()[*row]);
+      const auto row = grid->itemAtScene(m_page.pointerX(), m_page.pointerY());
+      const auto* adapter = m_page.millerView().adapterOf(grid);
+      if (const auto id = row && adapter ? adapter->entryAt(*row) : std::nullopt) {
+        const auto* entry = model.entry(*id);
         if (entry && entry->type == luciole::FileType::Directory && !entry->symlink) {
           if (auto location = entry->location(); validDropFolder(location)) {
             return DropTarget{std::move(location), *grid->itemRect(*row), entry->id};
@@ -476,8 +479,8 @@ std::optional<DragDropController::DropTarget> DragDropController::dropTarget() c
   if (m_page.fileList()->visible()) {
     // A file row drops into the shown folder, like empty space; an invalid folder row denies.
     if (const auto index = m_page.fileList()->itemAtScene(m_page.pointerX(), m_page.pointerY())) {
-      const auto& rows = m_page.browser().model().rows();
-      const auto* entry = *index < rows.size() ? m_page.browser().model().entry(rows[*index]) : nullptr;
+      const auto id = m_page.fileAdapter().entryAt(*index);
+      const auto* entry = id ? m_page.browser().model().entry(*id) : nullptr;
       if (entry != nullptr && entry->type == luciole::FileType::Directory && !entry->symlink) {
         if (auto location = entry->location(); validDropFolder(location)) {
           if (const auto rect = m_page.fileList()->itemRect(*index)) {

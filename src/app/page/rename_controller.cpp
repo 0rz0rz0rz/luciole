@@ -19,6 +19,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/browser/file_error_text.h"
+#include "ui/browser/file_view.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/controls/flex.h"
@@ -180,9 +181,10 @@ void RenameController::ensureTargetVisible() {
   if (!m_fileRenameTarget) {
     return;
   }
-  const auto index = m_page.browser().model().rowOf(m_fileRenameTarget->id);
-  if (index && m_page.fileList() != nullptr) {
-    m_page.fileList()->scrollToIndex(*index);
+  if (m_page.fileList() != nullptr) {
+    if (const auto index = m_page.fileAdapter().revealIndexOf(m_fileRenameTarget->id)) {
+      m_page.fileList()->scrollToIndex(*index);
+    }
   }
   if (m_page.viewMode() == luciole::ViewMode::Miller) {
     m_page.millerView().revealFocused();

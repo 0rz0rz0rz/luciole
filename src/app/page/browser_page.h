@@ -276,6 +276,8 @@ private:
   float pointerX() const override;
   float pointerY() const override;
   VirtualGridView* fileList() override;
+  const luciole::FileViewAdapter& fileAdapter() const override;
+  const luciole::FileViewAdapter& adapterOf(const VirtualGridView* grid) const;
   Flex& filePane() override;
   MillerView& millerView() override;
   luciole::ViewMode viewMode() const override;

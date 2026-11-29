@@ -16,6 +16,7 @@
 #include <vector>
 
 namespace luciole {
+  class FileViewAdapter;
   class BrowserController;
   class WaylandTextClipboard;
   class WindowSurface;
@@ -149,6 +150,8 @@ public:
   // File view.
   // The focused file grid; null before the scene is built.
   virtual VirtualGridView* fileList() = 0;
+  // The adapter of fileList(), which maps its cell indices to model rows. Valid once the scene is built.
+  virtual const luciole::FileViewAdapter& fileAdapter() const = 0;
   // The pane that holds the file grid or the Miller columns.
   virtual Flex& filePane() = 0;
   virtual MillerView& millerView() = 0;

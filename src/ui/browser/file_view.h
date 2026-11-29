@@ -1,6 +1,7 @@
 #pragma once
 
 #include "browser/browser_controller.h"
+#include "browser/grouped_layout.h"
 #include "model/details_columns.h"
 #include "thumbnails/file_icon_cache.h"
 #include "thumbnails/thumbnail_service.h"
@@ -15,11 +16,21 @@ namespace luciole {
         BrowserController& browser, FileIconCache& icons, ThumbnailService& thumbnails, ViewMode mode,
         std::function<std::uint32_t()> modifiers, std::function<bool()> focused
     );
+    // The view's cells over the model rows. Every cell index below and from the grid goes through it.
+    const GroupedLayout& layout() const;
+    std::optional<EntryId> entryAt(std::size_t index) const;
+    // The entry at the cell, or the next one when the cell is a header or padding.
+    std::optional<EntryId> entryFrom(std::optional<std::size_t> index) const;
+    // The cell to reveal for `id`, nullopt when it has no row. The first row reveals its header too.
+    std::optional<std::size_t> revealIndexOf(EntryId id) const;
+    // The cell to align to the top so `id` shows with its group's header, when it begins that group.
+    std::optional<std::size_t> anchorIndexOf(EntryId id) const;
+    std::optional<std::size_t> indexOf(EntryId id) const;
     std::size_t itemCount() const override;
     std::string itemTooltip(std::size_t index) const override;
     [[nodiscard]] std::unique_ptr<Node> createTile() override;
     std::unique_ptr<Node> createDecoration() override;
-    void bindDecoration(Node& decoration, const VirtualGridDecorationLayout& layout) override;
+    void bindDecoration(Node& decoration, const VirtualGridDecorationLayout& grid) override;
     void setTileVisible(Node& tile, bool visible) override;
     void releaseTile(Node& tile, Renderer& renderer) override;
     void destroyTile(Node& tile) override { m_tiles.erase(&tile); }
@@ -102,6 +113,8 @@ namespace luciole {
     bool m_areaSelection = false;
     bool m_areaToggle = false;
     std::unordered_map<const Node*, TileState> m_tiles;
+    mutable GroupedLayout m_layout;
+    mutable std::optional<std::uint64_t> m_layoutSerial;
     std::unordered_set<EntryId> m_revealed; // Entries that already faded in during this visit.
     std::uint64_t m_revealVisit = 0;
   };

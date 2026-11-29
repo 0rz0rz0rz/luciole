@@ -12,6 +12,7 @@
 #include "core/input/key_symbols.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/browser/action_shortcuts.h"
+#include "ui/browser/file_view.h"
 #include "ui/controls/input.h"
 #include "ui/controls/virtual_grid_view.h"
 #include "ui/style.h"
@@ -156,10 +157,8 @@ bool FileKeyboardController::commandKey(const KeyboardEvent& event) {
       if (!m_page.browser().model().selection().selected.contains(*id)) {
         m_page.browser().model().select(*id);
       }
-      const auto& rows = m_page.browser().model().rows();
-      const auto found = std::ranges::find(rows, *id);
-      if (found != rows.end()) {
-        if (const auto rect = m_page.fileList()->itemRect(static_cast<std::size_t>(found - rows.begin()))) {
+      if (const auto index = m_page.fileAdapter().indexOf(*id)) {
+        if (const auto rect = m_page.fileList()->itemRect(*index)) {
           x = rect->x + rect->width * 0.5F;
           y = rect->y + rect->height * 0.5F;
         }
@@ -448,11 +447,29 @@ bool FileKeyboardController::listKey(const KeyboardEvent& event) {
   }
   const bool hasFocus = model.selection().focused.has_value();
   const auto columns = static_cast<std::int64_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()));
+  const auto& layout = m_page.fileAdapter().layout();
+  // Headers and padding break the fixed row stride, so grouped views step line by line.
+  const auto vertical = [&](std::int64_t lines) {
+    return static_cast<std::int64_t>(
+        layout.verticalStep(static_cast<std::size_t>(index), static_cast<std::ptrdiff_t>(lines))
+    );
+  };
+  const auto pageStride = static_cast<std::int64_t>(m_page.fileList()->pageItemStride());
+  const auto pageLines = std::max<std::int64_t>(1, pageStride / columns);
+  const bool grouped = layout.grouped() && index < static_cast<std::int64_t>(model.rows().size());
   switch (match->command) {
   case K::MoveDown:
+    if (grouped) {
+      index = hasFocus ? vertical(1) : index;
+      break;
+    }
     index += hasFocus ? columns : 0;
     break;
   case K::MoveUp:
+    if (grouped) {
+      index = hasFocus ? vertical(-1) : index;
+      break;
+    }
     index += hasFocus ? -columns : 0;
     break;
   case K::MoveRight:
@@ -468,10 +485,10 @@ bool FileKeyboardController::listKey(const KeyboardEvent& event) {
     index = static_cast<std::int64_t>(model.rows().size()) - 1;
     break;
   case K::MovePageDown:
-    index += static_cast<std::int64_t>(m_page.fileList()->pageItemStride());
+    index = grouped ? vertical(pageLines) : index + pageStride;
     break;
   case K::MovePageUp:
-    index -= static_cast<std::int64_t>(m_page.fileList()->pageItemStride());
+    index = grouped ? vertical(-pageLines) : index - pageStride;
     break;
   default:
     return false;

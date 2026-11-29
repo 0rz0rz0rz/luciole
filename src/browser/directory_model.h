@@ -73,6 +73,8 @@ namespace luciole {
     const std::vector<EntryId>& rows() const { return m_rows; }
     // Contiguous runs covering rows() in order; empty without grouping or with a kept root order.
     const std::vector<RowGroup>& groups() const { return m_groups; }
+    // Changes whenever rows() or groups() are rebuilt.
+    std::uint64_t projectionSerial() const { return m_projectionSerial; }
     const DirectoryEntry* entry(EntryId id) const;
     // Returns the entry only if its facts are already loaded, without requesting metadata.
     const DirectoryEntry* knownEntry(EntryId id) const;
@@ -158,6 +160,7 @@ namespace luciole {
     std::vector<std::string> m_groupLabels;
     std::vector<std::uint32_t> m_groupBySource;
     std::vector<RowGroup> m_groups;
+    std::uint64_t m_projectionSerial = 0;
     std::vector<std::uint32_t> m_sortedSources;
     FilterOptions m_sortedFilter;
     std::vector<EntryId> m_rows;

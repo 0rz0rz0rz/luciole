@@ -1322,6 +1322,22 @@ namespace {
     adapter.bindDecoration(*decoration, layout);
     TEST_CHECK(decoration->visible());
     TEST_CHECK(!adapter.itemTooltip(0).empty());
+
+    // Grouped, the first cell is a header: no entry, and it acts as empty space.
+    browser.model().setSort({.group = luciole::GroupField::Name});
+    TEST_CHECK(adapter.itemCount() == visible.size() + browser.model().groups().size());
+    TEST_CHECK(!adapter.entryAt(0) && adapter.entryAt(1) == visible.front());
+    TEST_CHECK(adapter.entryFrom(0) == visible.front() && adapter.indexOf(visible.front()) == 1);
+    TEST_CHECK(adapter.revealIndexOf(visible.front()) == 0 && adapter.anchorIndexOf(visible.front()) == 0);
+    TEST_CHECK(adapter.itemTooltip(0).empty() && !adapter.itemHitTest(0, 5.0F, 5.0F, 300.0F, 36.0F));
+    browser.model().clearSelection();
+    adapter.bindDecoration(*decoration, layout);
+    TEST_CHECK(decoration->visible());
+    // A rubber band over a header selects only the entries it covers.
+    TEST_CHECK(adapter.onBackgroundPointerPress());
+    TEST_CHECK(adapter.onAreaSelection({0, 1}));
+    TEST_CHECK(browser.model().selectedIds() == std::vector<luciole::EntryId>{visible.front()});
+    adapter.onPointerCancel();
   }
 
 } // namespace
